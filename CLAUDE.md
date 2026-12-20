@@ -134,20 +134,11 @@ so nothing may depend on `ctx.session_id`. Version has one source, `importlib.me
    `costed.costed_call`; both already are that order). A read-only tool (`perplexity_models`, `perplexity_usage`) opens
    `unit_of_work(engine, write=False)` and never creates a project.
 9. Test it offline through `build_server` with a `MockTransport` client (see `tests/test_tool_errors.py`,
-   `tests/test_projects_tool.py`). **Every tool schema costs context in every session.** Going from
-   three tools to seven grew the `tools/list` response from 10564 to 39463 bytes (about 10.5 KB to
-   about 39.5 KB, measured 2026-10-09 with `wc -c` on one `tools/list` POST; `design.md` "Risks"),
-   most of it output-schema field descriptions. Re-measured 2026-10-09 the same way (an
-   ephemeral-port HTTP server, a dummy key, a temporary data directory): 40475 bytes (about 40.5
-   KB) for the same seven tools, at commit `48c2484` plus the cost-wording docstring edits of the
-   commit after it. Adding `perplexity_search` (eight tools) measured 2026-10-09 the same way (at commit `4a4dfcb`, not re-run since):
-   45542 bytes (+12.5%, from 40475), and the `perplexity_search` entry alone is 5066 bytes. Adding
-   `perplexity_decide` (nine tools) measured 2026-10-11 the same way (at `6fe090d` against
-   `1b12844`): 49539 bytes (+8.8%, from 45542), and the `perplexity_decide` entry alone is 3996
-   bytes. Adding `perplexity_embed` (ten tools) measured 2026-10-11 the same way (at `aba65c1`
-   against `e252e8f`): 56161 bytes (+13.4%, from 49539), and the `perplexity_embed` entry alone is
-   6621 bytes. The `ids` field of `Source` (py-agent-citation-fixes) then measured 56898 bytes
-   (+737, +1.3%) on 2026-10-13. The routing modes (the `tier` argument and `routing` result field on ask and chat, the `perplexity_models` routing section, the mode sentence in two descriptions) then measured 59779 bytes (+2881, +5.1%, the same way, live server, 2026-10-13). `perplexity_help` (eleven tools, agent-help) with `CompactSchemasMiddleware` (it removes the `title` annotation pydantic writes on every schema node from the listed schemas, about 14% of the schema bytes) measured 55512 bytes live on 2026-10-13, 4267 below the routing figure, and `tests/test_tools_list_budget.py` fails above 59779. Dynamic routing (`routing-rules-v1`) then measured 56367 bytes on a default server and 56581 on a dynamic one (2026-10-15), then 56545, 56831 and 57065 for a default, a dynamic and a dynamic-with-Decisions server after the Decisions classifier (`tests/test_tools_list_budget.py` measures all three against the same 59779 cap). api-drift-2026-10 (eight decider names in the `model` description) then measured 57735, 58021 and 58255 for the same three servers (2026-10-29). The model matrix (`model-matrix`) then measured 57567 bytes on a default server, 57853 on a dynamic one and 58087 on a dynamic-with-Decisions server (2026-10-18, 1692 bytes under the cap), and one full `perplexity_models` call with 54 models grew from 13869 to 20328 response bytes. Attachments (`media-inputs`: the `attachments` parameter of ask and chat, the `inputs` string of `perplexity_models`, the sixth help topic) then measured 58245 bytes on a default server, 58531 on a dynamic one and 58765 on a dynamic-with-Decisions server (2026-11-19, +510 each over 57735, 58021 and 58255; 1534, 1248 and 1014 bytes under the 59779 cap; `acceptance/tools-list-budget.md`), and the test's own ceilings for this release are 58250, 58550 and 58800. Eleven tools exceed the design target of about nine; the remaining lever is the field descriptions of `perplexity_chat`, `perplexity_jobs` and `perplexity_embed`. Prefer one tool with an `action` argument over several.
+   `tests/test_projects_tool.py`). **Every tool schema costs context in every session.** `tests/test_tools_list_budget.py`
+   caps `tools/list` at 59779 bytes; eleven tools measured 58245 on a default server (2026-11-19;
+   full history in `docs/tools-list-size.md`). The remaining lever is the field descriptions of
+   `perplexity_chat`, `perplexity_jobs` and `perplexity_embed`. Prefer one tool with an `action`
+   argument over several.
 
 ### Error contract
 
@@ -236,90 +227,11 @@ The house convention proposed in `design.md` D10 and implemented in `storage/ses
 
 ## How to record usage
 
-Every costed upstream call (Agent, Search, Embeddings, Decisions) stores one `usage_events` row
-through `usage.record_usage` (contract: `openspec/changes/archive/2026-10-09-py-usage-log/design.md`
-D6 to D8). SQLite has one writer and a write `unit_of_work` holds its lock until it commits, so the
-order matters:
-
-1. `validate_project_name(project or DEFAULT_PROJECT)` (pure, no database).
-2. Resolve the project with `get_or_create_project` in a short write unit that **commits before
-   the call**. A project created here survives a later failure of the call (an empty project).
-3. Make the upstream call holding **no write unit**. A write unit open across an LLM call blocks
-   every other writer for its length.
-4. `await record_usage(engine, tool=..., api=..., status=..., usage=body.get("usage"), model=...,
-   preset=..., request_id=body.get("id"), project=name, latency_ms=..., secrets=(api_key,))`
-   while holding no write unit on that engine. Inside the caller's open one it waits the busy
-   timeout for its own caller's lock, fails and returns `False`, and the event is lost.
-5. Run the tool's own write unit **last**, so its rollback on failure cannot remove the event.
-
-For a failed call (a `PerplexityError`), record with `status=exc.category` and no usage, then
-re-raise. The production implementation of the whole pattern is `costed.costed_call`.
-`tests/usage_support.py::costed_call` is a test-only copy of the order, so the shared name does not
-mislead; it is a pure example of the whole pattern.
-
-**Production callers.** `record_usage` is called from exactly two functions in `src/`, found with
-`rg "record_usage\(" src/` (the definition in `usage.py` aside), and a new costed tool must not add
-a third by inlining the sequence above:
-
-- **`costed.costed_call`** (two `record_usage(` lines, the failure and the response). It does steps
-  1 to 4 in that order and has five callers, found with `rg "costed_call\(" src/`:
-  `agent.run_costed`, `search.run_search`, `decisions.run_decide`, `embeddings.run_embed` and `matrix_refresh.probe_request` (the probe uses `unscoped=True`, so its events carry tool `model_matrix` and no project). **A new costed
-  tool calls `costed_call` with its own `record` interpreter instead of inlining the sequence.**
-  The interpreter runs after the upstream call returned, so it must never raise (`costed_call`
-  records `unexpected_response` with no usage if it does). Search cost is **computed**: the response
-  carries no usage, so `search_usage` books one unit at the documented price, and a 200 the tool
-  cannot read is recorded `unexpected_response` with an unknown cost (the usage totals stay a lower
-  bound). Decisions cost is **computed from input tokens**: the response carries token counts and
-  no cost, so `decisions_usage` books `input_tokens` at the documented 20 nano-USD each (output is
-  free), and an unreadable count is an unknown cost, never zero. `cost_fields` (in `costed.py`)
-  turns the recorded usage into the result's cost and is shared by the search and decide tools.
-  Embeddings cost is **reported**: the response carries `usage.cost.total_cost` in USD, so the
-  parser registered in `_PARSERS` for `embeddings` (`usage_from_embeddings_response`) reads it
-  (source `reported`, only when the currency is `USD`), and `embeddings_usage` falls back to
-  `computed_usage` from `prompt_tokens` at the documented 4 or 30 nano-USD per token, else unknown
-  (`none`), and never replaces a reported cost. The response has no id, so the event's request id is
-  null and each request records (no dedupe). `run_embed` makes one request per batch or search, and
-  `index` records each batch before writing its chunks: that chunk write follows a billed call, so it
-  is wrapped in `agent.shielded_write`, and it runs under the per-project `embed_locks` that `index`
-  and `delete` hold (`search` and `status` take no lock). A search over a combination with nothing
-  stored makes no request and records no event.
-- **`agent.run_costed`** wraps `costed_call` with the Agent rules. It supplies steps 1
-  to 4 through it: validate the project name, commit the project in a short write unit
-  (`resolve_project=False` for a chat send that already found its project), the timed call with no
-  write unit open, then record. `perplexity_ask`, `perplexity_chat` send and the
-  `perplexity_research` submit call it, and each does its own write (a chat row, a job row) after it
-  returns, which is step 5. **A new costed Agent tool calls `run_costed` instead of inlining the
-  sequence.** A background submit records only a terminal body; a queued run is recorded later.
-- **The observation core, `agent.observe_job_locked`** (called under the job's lock by
-  `observe_job` and by `perplexity_jobs cancel`). It records a background run at its first terminal
-  observation: under the job lock it re-reads the row, fetches, and if the run is terminal and no
-  event for its response id exists yet (`_event_exists`: the unique index only covers `ok` events),
-  calls `record_usage` with no write unit open, then updates the row in its own shielded unit. One
-  observation is two units of work and no two jobs share one. A run nobody observes is never
-  recorded; a project deleted with running jobs loses their spend (`running_jobs`).
-
-- **Status.** For an Agent response call `agent_response_status(body)`: `"ok"` records it,
-  `"unexpected_response"` records it with that status and whatever usage it reports, and `None`
-  (queued or in progress, no usage yet) means **do not record**: an `ok` row for a pending response
-  would take the dedupe key of the real terminal one. Never re-derive that rule.
-- **Pass the raw mapping.** `usage` accepts a parsed `Usage`, the raw usage mapping or `None`; the
-  recorder parses a mapping itself, inside its guarded block, with the parser registered in
-  `_PARSERS` for `api`. A new API adds its parser there after probing the live response; an API
-  with none stores the mapping with cost source `none`. Pass `body.get("usage")`, never
-  `body["usage"]`. If the response carries no cost, build the usage with `computed_usage(cost,
-  **facts)` from `pricing.py`, which stamps `PRICES_AS_OF`.
-- **It never raises an error** (a cancellation is re-raised after the shielded write lands; it catches `Exception`, logs with secrets removed, returns `False`). `True`
-  means stored. `False` also covers an unknown `api` or `status`, and a duplicate: one `ok` row per
-  `(api, request_id)`, enforced by a partial unique index, so a retry of the same response is not
-  counted twice. Errors have no such key and always store.
-- **Cancellation.** The write is shielded, so a cancel arriving after the upstream call returns
-  still lets the event land. A call cancelled before the response is not recorded and may still
-  have been billed.
-- **Redaction.** Pass the API key in `secrets`. Every text field and `usage_json` is redacted
-  before storage (`redaction.redact_text`); the documented `pplx-embed-*` and `pplx-decider-*`
-  model ids are exempt so they are stored as written. A project name is validated, never redacted.
-- **Money** is integer nano-USD (10^-9 USD), never a float; a cost is `reported`, `computed` or
-  `none` (unknown, stored as 0). `perplexity_usage` states the sum as a lower bound.
+Every costed upstream call (Agent, Search, Embeddings, Decisions) records one `usage_events` row.
+**Read `docs/how-to-record-usage.md` before adding or changing a costed call.** The hard rules:
+a new costed tool calls `costed.costed_call` (Agent tools: `agent.run_costed`) and never inlines
+`record_usage` (`rg "record_usage\(" src/` must still show only `costed.py` and the observation
+core); never hold a write `unit_of_work` across the upstream call; the tool's own write runs last.
 
 ## Testing
 
@@ -357,7 +269,7 @@ a third by inlining the sequence above:
   for our own settings (FastMCP reads it).
 - **Never print, log, commit or paste the API key.** It is a `SecretStr`; logs go through the
   redacting handler to stderr only (stdout is the protocol in stdio mode).
-- **Live server: pm2, app `mcp-perplexity-pro`, port 8102** (registered in `~/SERVER_PORTS.md`),
+- **Live server: pm2, app `mcp-perplexity-pro`, port 8102** (registered in `~/Servers/infra-playbooks/machines/rob-macbook-pro-max/server-ports.md`),
   health `GET http://127.0.0.1:8102/health`. Do not stop or restart it to test; start your own
   instance on an ephemeral port with a dummy key and a temp `PERPLEXITY_DATA_DIR`.
   `ecosystem.config.cjs` holds the real key and is gitignored; `ecosystem.example.cjs` is the
@@ -556,9 +468,9 @@ measured across one audited repository, a rule carried by a mandatory task secti
    them where you cannot — the engine says so when an attribution turns the verdict stale, and
    `--withdraw-commit` undoes it.
 5. **Review a release's specs against each other.** Gate 1 and Gate 2 each take ONE CHANGE
-   as their unit, so nothing above them asks whether a release's specs AGREE. Before
-   `/opsx:apply` on any release holding two or more spec files — counted FLAT across its
-   member changes, so one change carrying six specs qualifies — and again after any round
+   as their unit, so nothing above them asks whether a release's specs AGREE. Before the
+   `openspec-apply-change` skill runs on any release holding two or more spec files — counted FLAT
+   across its member changes, so one change carrying six specs qualifies — and again after any round
    of concurrent amendment, dispatch FRESH-CONTEXT reviewers at the release's whole spec
    set (one under `standard`, two with different lenses under `thorough`) and ask the six
    questions: contradiction, double ownership, unmeetable requirements, gaps against the
@@ -621,6 +533,13 @@ measured across one audited repository, a rule carried by a mandatory task secti
    not a test to delete. No guard added: say so, and why, instead. Write every RED note
    task-relative ("fails after 2.4"), never a bare "fails today"; re-run it when its own task
    starts. The `mutation-pass` skill carries the method.
+9. **Stop and escalate at the second failure.** One retry is iteration; the second failure of the same kind (same test, finding or error, any role,
+   `certify` included) is a STOP. Stop same-tier retries, hand the evidence (output, tries, diff)
+   to the model the `review` role resolves to (`profile`; default `opus`; the advisor tool if
+   present) and ask what is wrong. At or above that tier: ask the user. No switch or autonomy grant
+   covers continuing; note a person's go-ahead (`record-decision`, or `update-epic <id> --notes "floor
+   override: <what/why/who>"` while tracking is off). A `spend-guard` STOP too: escalate once, to the
+   stricter target (the user outranks a model tier). At closeout state each stop that fired, or "none".
 
 ## Intake — triage an ask against the whole backlog BEFORE registering it
 
@@ -788,11 +707,11 @@ The `project-boards` skill and `/pm:boards` draw the backlog and release boards 
 
 ## OpenSpec addenda
 
-`openspec update` rewrites `.claude/skills/openspec-*` and `.claude/commands/opsx/*`; keep any pm clause here, never there.
-- Archive: in the generated archive skill's step 6, a spec the sync deliberately kept and reported is also a match.
-- Never run `/opsx:onboard`: it archives with no gate or disposition.
-- `/opsx:verify` flags `<!-- pm:lifecycle -->` tasks as CRITICAL: a false positive (#261). Never tick or unmark one.
-- `/opsx:bulk-archive` records no dispositions: afterwards run `update-epic <id> --status archived --outcome <outcome> --reason "<why>"` per member, with a deferral assertion (`--no-deferrals` only if there are none).
+`openspec update` replaces the built-in `openspec-*` skill folders wholesale and pm never edits them; keep any pm clause here, never there.
+- Archive: in the archive skill's post-sync comparison, a spec the sync deliberately kept and reported is also a match.
+- If the `openspec-onboard` skill is installed, never run it: it archives with no gate or disposition.
+- If the `openspec-verify-change` skill is installed, it flags `<!-- pm:lifecycle -->` tasks as CRITICAL: a false positive (#261). Never tick or unmark one.
+- If the `openspec-bulk-archive-change` skill is installed, it records no dispositions: afterwards run `update-epic <id> --status archived --outcome <outcome> --reason "<why>"` per member, with a deferral assertion (`--no-deferrals` only if there are none).
 
 ## Re-read the source before an epic becomes the work
 

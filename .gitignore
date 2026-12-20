@@ -83,3 +83,10 @@ __pycache__/
 .conductor/state.json.lock*
 .conductor/state.json.tmp*
 .conductor/spend/
+
+# pm conductor state is local project state, not part of the public repo (2026-12-20)
+.conductor/
+PROJECT.md
+
+# OpenSpec 2.x generated skills (regenerable with `openspec update`)
+.agents/
