@@ -9,7 +9,7 @@ The server SHALL hold a dated table of the models in the text-model tables of th
 
 #### Scenario: Table equals the recorded listing
 - **WHEN** the table is compared with the recorded `GET /orchestrator/v1/models` response captured the same day
-- **THEN** every listed model is in the table and its base rates and its cache-write rate (or the absence of one) equal the response's `pricing` converted to nano-USD per token
+- **THEN** every listed model whose `pricing.unit` is `usd_per_1m_tokens` is in the table and its base rates and its cache-write rate (or the absence of one) equal the response's `pricing` converted to nano-USD per token
 
 #### Scenario: Cache write comes from the listing only
 - **WHEN** a model is absent from the recorded listing (a model above the account's tier)
@@ -51,11 +51,15 @@ The server SHALL compute one call's cost as exact integer nano-USD from the serv
 - **THEN** the first is charged at the base rates and the second at the long-context rates (`<=100k`/`>100k`)
 
 ### Requirement: Unpriceable calls are unknown
-The cost SHALL be unknown (never guessed, never a default rate) when the model has no row, `prompt_tokens` or `completion_tokens` is missing or not a valid count, a cache figure is present but unreadable, a positive cache count has no rate, the cache counts exceed `prompt_tokens`, or a call above the long-context threshold has a positive cache-write count (the page gives no such rate). The helper SHALL never raise.
+The cost SHALL be unknown (never guessed, never a default rate) when the model has no row, `prompt_tokens` or `completion_tokens` is missing or not a valid count, a cache figure is present but unreadable, a positive cache count has no rate, the cache counts exceed `prompt_tokens`, or a call in the long-context range has a positive cache-write count (the page gives no such rate). The helper SHALL never raise.
 
 #### Scenario: Unpriceable long-context cache write
-- **WHEN** a call above the threshold has a positive cache-write count
+- **WHEN** a call in the long-context range has a positive cache-write count
 - **THEN** the cost is unknown and the token counts are still recorded
+
+#### Scenario: Boundary token count with a cache write
+- **WHEN** `xai/grok-4.7` serves exactly 200,000 prompt tokens with a positive cache-write count
+- **THEN** the cost is unknown (the base cache-write rate is never mixed into a long-context call)
 
 #### Scenario: Missing rate
 - **WHEN** `perplexity/kimi-k3` (no cache-write rate) serves a call with a positive cache-write count
@@ -80,7 +84,7 @@ The table SHALL record each model's minimum usage tier (`usage_tier`, to keep it
 A pure, network-free report over a listing (obtained by the client's listing operation, `orchestrator-client`) and the table SHALL state the callable ids, the documented ids not callable, the listed ids the table lacks, and the implied tier range. The lower bound is the highest minimum tier among listed known models. The upper bound is the lowest minimum tier among unlisted documented models whose minimum tier exceeds the lower bound, minus 1; with no such model the range is open upward. A documented model whose minimum tier is at or below the lower bound and which is not listed is reported as `documented, not listed` and does not bound the range.
 
 #### Scenario: Recorded listing, tier 1 account
-- **WHEN** the report is built from the recorded 42-model listing
+- **WHEN** the report is built from the recorded listing
 - **THEN** the callable set is the listed ids, the documented models above the account's tier are reported as not callable, no listed model is unknown, and the tier is exactly 1
 
 #### Scenario: New model

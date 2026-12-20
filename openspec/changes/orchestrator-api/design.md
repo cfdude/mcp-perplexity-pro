@@ -48,7 +48,7 @@ See `proposal.md` for motivation. Facts below were verified on 2026-11-19 agains
 
 **D8. Unpriceable beats approximate.** Above the long-context threshold with cache writes, no source states the rate; the cost is unknown rather than 1.25 times the long-context input. The same rule makes a missing cache rate, an over-large cache count, or an unknown model unknown. Unknown costs make the usage totals a lower bound, as the system already states.
 
-**D9. The costed helper is not a tool and takes the tool name from its caller.** `run_complete(app, *, tool, project, body)` mirrors `run_search` and `run_decide`; it is a sixth `costed_call` caller with no MCP tool in front of it. It is exercised by tests and by routing-v2's harness. Precedent: `matrix_refresh.probe_request` records tool `model_matrix`, a name no tool owns; the "Event identity fields" requirement is amended to say so.
+**D9. The costed helper is not a tool and takes the tool name from its caller.** `run_complete(app, *, tool, project, body)` mirrors `run_search` and `run_decide`; it is a sixth `costed_call` caller with no MCP tool in front of it. It is exercised by tests and by routing-v2's harness. Precedent: `matrix_refresh.probe_request` records tool `model_matrix`, a name no tool owns; a separate requirement, "Tool name of a helper call", says so (`Notwithstanding` the identity requirement).
 
 **D10. Request builder is deliberately small.** `model`, `messages`, `max_tokens`, `reasoning_effort`, `routing`, `prompt_cache_key`. Routing rules (1 to 5 routes, name charset and length, 1,000-byte descriptions, 16,384-byte object, `auto` only, no request effort beside `reasoning_effort: auto`) are validated locally because the API's own messages arrive after a rate-limited round trip and `routing` is the part of the request a caller most often gets wrong. Availability and tier are never checked locally.
 
@@ -60,7 +60,7 @@ See `proposal.md` for motivation. Facts below were verified on 2026-11-19 agains
 - [`x-ratelimit-limit-requests: 3` at tier 1: a harness running arms in parallel gets 429s] -> the existing 429 retry honors `Retry-After`; the helper does no concurrency of its own; noted for routing-v2.
 - [Unused production code: `run_complete`, the report and the digest have no MCP caller] -> accepted for one release; they are the contract the measuring stick builds on. If no consumer appears in the next release the epic that follows (`perplexity_complete` or a harness) decides, and these stay small (one module).
 - [ZDR and organization settings: the listing does not reflect them] -> the report states it and never claims callable; a 403 maps to `forbidden`.
-- [The `usage-recording` spec says an event carries an MCP tool name] -> amended in the delta to allow a caller-supplied helper name, as the model-matrix probe already does.
+- [The `usage-recording` spec says an event carries an MCP tool name] -> a separate delta requirement allows a caller-supplied helper name, as the model-matrix probe already does.
 
 ## Migration Plan
 

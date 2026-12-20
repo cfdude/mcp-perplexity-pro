@@ -30,7 +30,7 @@ Each event SHALL carry the UTC time it was recorded, the MCP tool name, the API 
 ## ADDED Requirements
 
 ### Requirement: Tool name of a helper call
-A costed call made by a helper that no MCP tool owns SHALL be recorded under the tool name its caller supplies.
+Notwithstanding "Event identity fields", a costed call made by a helper that no MCP tool owns SHALL be recorded under the tool name its caller supplies.
 
 #### Scenario: Helper tool name
 - **WHEN** the helper is called with tool `routing_arm`
