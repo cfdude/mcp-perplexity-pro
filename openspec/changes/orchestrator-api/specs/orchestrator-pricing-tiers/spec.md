@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: Dated Orchestrator price table
-The server SHALL hold a dated table of the models in the text-model tables of the Orchestrator documentation page (the models served on `/chat/completions`; the Image Models and Video Models tables, priced per image or per second, are excluded), captured on the table's date, the same day as the recorded listing: minimum usage tier, base per-token rates in integer nano-USD (input, output, cache read), the cache-write rate when known, and any long-context rates with threshold and boundary. The table SHALL carry its own date and source, leave an unstated rate absent, and not contain `perplexity/auto`.
+The server SHALL hold a dated table of the Orchestrator models: minimum usage tier, base per-token rates in integer nano-USD (input, output, cache read), the cache-write rate when known, and any long-context rates with threshold and boundary. The table SHALL carry its own date and source and leave an unstated rate absent.
 
 #### Scenario: Table equals the recorded documentation page
 - **WHEN** the table is compared with the recorded copy of the documentation page's model tables
@@ -15,12 +15,19 @@ The server SHALL hold a dated table of the models in the text-model tables of th
 - **WHEN** a model is absent from the recorded listing (a model above the account's tier)
 - **THEN** its cache-write rate is absent from the table
 
+### Requirement: Price table scope
+The table SHALL cover the models in the text-model tables of the documentation page, those served on `/chat/completions`, captured on the table's date and the same day as the recorded listing. The Image Models and Video Models tables (priced per image or per second) SHALL be excluded, and the table SHALL NOT contain `perplexity/auto`.
+
 #### Scenario: Auto is not priced
 - **WHEN** the table is searched for `perplexity/auto`
 - **THEN** it is not there
 
+#### Scenario: Image and video excluded
+- **WHEN** the recorded page has Image Models and Video Models tables
+- **THEN** none of their model ids is in the table
+
 ### Requirement: Cost from tokens
-The server SHALL compute one call's cost as exact integer nano-USD from the served model's row: fresh input (`prompt_tokens` minus cache reads minus cache writes) at the input rate, cache reads and writes at their rates, and all `completion_tokens` (reasoning included) at the output rate. A call whose `prompt_tokens` falls in a row's long-context range, as the page writes its boundary (`>272k`, `>100k` or `>=200k`), SHALL use that row's long-context rates throughout. A cache count the response omits is 0; a cache figure that is present but unreadable makes the cost unknown.
+The server SHALL compute one call's cost as exact integer nano-USD from the served model's row: fresh input (`prompt_tokens` minus cache reads minus cache writes) at the input rate, cache reads and writes at their rates, and all `completion_tokens` (reasoning included) at the output rate.
 
 #### Scenario: Plain call
 - **WHEN** `openai/gpt-6-luna` serves 12 prompt and 5 completion tokens with no cache figures
@@ -37,6 +44,20 @@ The server SHALL compute one call's cost as exact integer nano-USD from the serv
 #### Scenario: Reasoning tokens are not charged twice
 - **WHEN** a call reports 100 completion tokens of which 80 are reasoning tokens
 - **THEN** the output charge is for 100 tokens, not 180
+
+### Requirement: Cache counts
+A cache count the response omits SHALL be 0; a cache figure that is present but unreadable SHALL make the cost unknown.
+
+#### Scenario: Omitted cache count
+- **WHEN** a response has no cache figures
+- **THEN** the cost is computed with cache counts of 0
+
+#### Scenario: Unreadable cache figure
+- **WHEN** `prompt_tokens_details` is a list on a response with 2869 prompt tokens
+- **THEN** the cost is unknown and the token counts are still recorded
+
+### Requirement: Long-context rates
+A call whose `prompt_tokens` falls in a row's long-context range, as the page writes its boundary (`>272k`, `>100k` or `>=200k`), SHALL use that row's long-context rates throughout.
 
 #### Scenario: Above the long-context threshold
 - **WHEN** `openai/gpt-6.1-sol` serves 300,000 prompt and 1,000 completion tokens with no cache figures
@@ -81,23 +102,11 @@ The table SHALL record each model's minimum usage tier (`usage_tier`, to keep it
 - **THEN** every model's minimum tier equals the page's tier column
 
 ### Requirement: Tier-aware listing report
-A pure, network-free report over a listing (obtained by the client's listing operation, `orchestrator-client`) and the table SHALL state the callable ids, the documented ids not callable, the listed ids the table lacks, and the implied tier range. The lower bound is the highest minimum tier among listed known models. The upper bound is the lowest minimum tier among unlisted documented models whose minimum tier exceeds the lower bound, minus 1; with no such model the range is open upward. A documented model whose minimum tier is at or below the lower bound and which is not listed is reported as `documented, not listed` and does not bound the range.
-
-#### Scenario: Recorded listing, tier 1 account
-- **WHEN** the report is built from the recorded listing
-- **THEN** the callable set is the listed ids, the documented models above the account's tier are reported as not callable, no listed model is unknown, and the tier is exactly 1
+A pure, network-free report over a listing (from the client's listing operation, `orchestrator-client`) and the table SHALL state the callable ids, the documented ids not callable, and the listed ids the table lacks, and SHALL include the implied tier range.
 
 #### Scenario: New model
 - **WHEN** the listing holds a model id the table lacks
 - **THEN** it is reported as unknown to the table, and a call to it records an unknown cost
-
-#### Scenario: Higher tier account
-- **WHEN** the listing also holds the documented tier 2 models
-- **THEN** the lower bound is 2 and there is no upper bound
-
-#### Scenario: Retired or lagging model
-- **WHEN** a documented tier 0 model is absent from a listing whose known models reach tier 1
-- **THEN** it is reported as `documented, not listed`, the range stays 1 to 1 and is never impossible (upper below lower)
 
 #### Scenario: Zero data retention is not implied
 - **WHEN** the report names the callable ids
@@ -106,6 +115,21 @@ A pure, network-free report over a listing (obtained by the client's listing ope
 #### Scenario: Auto absent
 - **WHEN** the recorded listing is read
 - **THEN** `perplexity/auto` is not in it and the report does not list it as missing
+
+### Requirement: Implied tier range
+The lower bound SHALL be the highest minimum tier among listed known models. The upper bound SHALL be the lowest minimum tier above the lower bound among unlisted documented models, minus 1, and open upward when there is none. A documented model at or below the lower bound that is not listed SHALL be reported as `documented, not listed` and bound nothing.
+
+#### Scenario: Recorded listing, tier 1 account
+- **WHEN** the report is built from the recorded listing
+- **THEN** the callable set is the listed ids, the documented models above the account's tier are reported as not callable, no listed model is unknown, and the tier is exactly 1
+
+#### Scenario: Higher tier account
+- **WHEN** the listing also holds the documented tier 2 models
+- **THEN** the lower bound is 2 and there is no upper bound
+
+#### Scenario: Retired or lagging model
+- **WHEN** a documented tier 0 model is absent from a listing whose known models reach tier 1
+- **THEN** it is reported as `documented, not listed`, the range stays 1 to 1 and is never impossible (upper below lower)
 
 ### Requirement: No tool exposes the report
 No MCP tool SHALL expose the listing or the report.

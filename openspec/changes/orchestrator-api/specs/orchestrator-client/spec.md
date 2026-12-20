@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: Chat completion call
-The client SHALL provide two Orchestrator operations: the model listing (below) and `POST /orchestrator/v1/chat/completions` on the configured base address with a JSON body and the same bearer credential, non-streaming only, returning the parsed response together with the response headers. It SHALL use the Agent read timeout (`PERPLEXITY_AGENT_READ_TIMEOUT`, 120 s) because a reasoning model with a large `max_tokens` can exceed the general one, and a timed-out billed call is recorded with cost unknown; it SHALL NOT set `stream`.
+The client SHALL provide two Orchestrator operations: the model listing (below) and `POST /orchestrator/v1/chat/completions` on the configured base address with a JSON body and the same bearer credential, non-streaming only, returning the parsed response together with the response headers.
 
 #### Scenario: Direct call
 - **WHEN** the API answers with the recorded `openai/gpt-6-luna` response
@@ -10,6 +10,13 @@ The client SHALL provide two Orchestrator operations: the model listing (below) 
 #### Scenario: Base address honored
 - **WHEN** `PERPLEXITY_BASE_URL` points at a test address
 - **THEN** the request goes to that address with the path `/orchestrator/v1/chat/completions`
+
+### Requirement: Chat completion timeout
+A chat completion SHALL use the Agent read timeout (`PERPLEXITY_AGENT_READ_TIMEOUT`, 120 s) because a reasoning model with a large `max_tokens` can exceed the general one, and SHALL NOT set `stream`.
+
+#### Scenario: Timeout and body
+- **WHEN** a chat completion is sent with `PERPLEXITY_AGENT_READ_TIMEOUT` set to a test value
+- **THEN** the request uses that read timeout and its body has no `stream` key; a read that times out is recorded with cost unknown by the costed helper
 
 ### Requirement: Local request validation
 The request builder SHALL accept only `model`, `messages`, `max_tokens`, `reasoning_effort`, `routing` and `prompt_cache_key`, and SHALL refuse a malformed request before anything is sent (`invalid_request`, nothing billed). It SHALL NOT check whether a model exists or is available at the account's tier: the API decides that.
