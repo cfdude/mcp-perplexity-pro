@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: Chat completion call
-The client SHALL provide one Orchestrator operation, `POST /orchestrator/v1/chat/completions` on the configured base address with a JSON body and the same bearer credential, non-streaming only, returning the parsed response together with the response headers. It SHALL use the general read timeout (the Orchestrator has no documented long synchronous mode) and SHALL NOT set `stream`.
+The client SHALL provide two Orchestrator operations: the model listing (below) and `POST /orchestrator/v1/chat/completions` on the configured base address with a JSON body and the same bearer credential, non-streaming only, returning the parsed response together with the response headers. It SHALL use the Agent read timeout (`PERPLEXITY_AGENT_READ_TIMEOUT`, 120 s) because a reasoning model with a large `max_tokens` can exceed the general one, and a timed-out billed call is recorded with cost unknown; it SHALL NOT set `stream`.
 
 #### Scenario: Direct call
 - **WHEN** the API answers with the recorded `openai/gpt-6-luna` response
@@ -35,12 +35,34 @@ The request builder SHALL accept only `model`, `messages`, `max_tokens`, `reason
 - **THEN** `invalid_request` is raised and no HTTP request is made
 
 #### Scenario: Effort rules
-- **WHEN** `routing.reasoning_effort` is anything but `"auto"`, or a request `reasoning_effort` is set beside `routing.reasoning_effort` `"auto"`
+- **WHEN** `routing.reasoning_effort` is present and not `"auto"`, or a request `reasoning_effort` is set beside `routing.reasoning_effort` `"auto"`
 - **THEN** `invalid_request` is raised and no HTTP request is made
+
+#### Scenario: Effort key absent
+- **WHEN** a valid `routing` object has no `reasoning_effort` key
+- **THEN** the request is built and sent
 
 #### Scenario: Availability is not checked locally
 - **WHEN** a route names `anthropic/claude-opus-5-5`
 - **THEN** the request is sent as built and the API's 400 is returned
+
+### Requirement: Model listing call
+The client SHALL provide `GET /orchestrator/v1/models`, parsed tolerantly: `data` is a required list, and an entry without a text `id` is skipped and logged.
+
+#### Scenario: Recorded listing
+- **WHEN** the recorded listing is parsed
+- **THEN** every entry with a text `id` is returned with its `pricing`
+
+#### Scenario: Malformed entry
+- **WHEN** a listing entry has no `id` or a non-text one
+- **THEN** it is skipped and logged and the other entries are returned
+
+### Requirement: Call diagnostics
+Each Orchestrator call SHALL log its method, path, status, `x-request-id`, attempt and elapsed time, and SHALL NOT log the messages, the response content or the routing object.
+
+#### Scenario: Log capture
+- **WHEN** a call with a recorded response is made with the log captured
+- **THEN** a record holds the path, status, request id, attempt and elapsed time, and no captured record contains the message text, the content or the routing object
 
 ### Requirement: Response digest
 The digest of a response SHALL be total (never raise) and SHALL return the served `model`, the response `id`, the first choice's `finish_reason` and message `content` as received, and the `usage` mapping as received. A null `content` stays null.
@@ -107,21 +129,33 @@ An Orchestrator chat completion SHALL follow the billed-POST rule of every other
 - **THEN** the client waits at least 1 second and returns the response after two requests
 
 ### Requirement: Costed call helper
-The server SHALL provide a helper that makes one Orchestrator chat completion through the one costed-call sequence under a tool name its caller supplies, API family `orchestrator`, and returns the digest, the cost fields and the recorded status. It SHALL add no second `record_usage` call site.
+The server SHALL provide a helper that makes one Orchestrator chat completion through the one costed-call sequence under a tool name its caller supplies, API family `orchestrator`, and returns the digest, the cost fields and the recorded status. The caller's project is resolved like any costed call (none means the default project; `unscoped` is not used). The event's preset SHALL be the requested model id. It SHALL add no second `record_usage` call site.
 
 #### Scenario: Auto call recorded
 - **WHEN** the helper runs the recorded `perplexity/auto` call under tool name `routing_arm`
 - **THEN** one event exists with tool `routing_arm`, API `orchestrator`, model `openai/gpt-6-luna`, preset `perplexity/auto`, the response `id` as request id, status `ok`, source `computed` and cost 3700 nano-USD
+
+#### Scenario: Direct call recorded
+- **WHEN** the helper runs a direct `openai/gpt-6-luna` call
+- **THEN** the event has preset `openai/gpt-6-luna` and model `openai/gpt-6-luna`
+
+#### Scenario: Project resolved
+- **WHEN** the helper runs with project `arm-test`, and separately with none
+- **THEN** the first event carries project `arm-test` and the second the default project
 
 #### Scenario: Failure recorded
 - **WHEN** the call fails with the recorded 402
 - **THEN** one event exists with status `forbidden`, cost 0 and source `none`, and the error is raised
 
 ### Requirement: Unreadable responses are still recorded
-A 200 whose `usage` has no valid `prompt_tokens` and `completion_tokens` SHALL be recorded `unexpected_response` with unknown cost and raise `unexpected_response`; a 200 with valid counts but no readable choices SHALL be recorded `ok` (it was billed) and return the digest's nulls.
+A 200 whose `usage` lacks a valid `prompt_tokens` or lacks a valid `completion_tokens` SHALL be recorded `unexpected_response` with unknown cost and raise `unexpected_response`; a 200 with valid counts but no readable choices SHALL be recorded `ok` (it was billed) and return the digest's nulls.
 
 #### Scenario: Unreadable usage
 - **WHEN** a 200 body has no `usage`
+- **THEN** one event exists with status `unexpected_response`, cost 0 and source `none`, and `unexpected_response` is raised
+
+#### Scenario: One count unreadable
+- **WHEN** a 200 body has `prompt_tokens` 12 and `completion_tokens` `"5"`
 - **THEN** one event exists with status `unexpected_response`, cost 0 and source `none`, and `unexpected_response` is raised
 
 #### Scenario: Billed without choices

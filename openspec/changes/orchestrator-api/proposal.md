@@ -2,7 +2,7 @@
 
 ## Why
 
-Perplexity's Orchestrator API went generally available on 2026-11-19: one key, 42 priced models behind OpenAI-format `/orchestrator/v1/chat/completions`, and a `perplexity/auto` router that picks a model per request. Its responses carry no cost, no search and no citations, so a call can only be costed from tokens. This server records every costed call, but only for four API families, and a call to the fifth would be refused by the recorder (unknown family) and could not be priced. `routing-v2` stalled the same day on missing benchmark evidence, and the auto-router is the cheapest comparison arm for its measuring stick, but that arm needs recorded, correctly priced calls first.
+Perplexity's Orchestrator API went generally available on 2026-11-19: one key, about 42 priced models (53 text models documented a month later) behind OpenAI-format `/orchestrator/v1/chat/completions`, and a `perplexity/auto` router that picks a model per request. Its responses carry no cost, no search and no citations, so a call can only be costed from tokens. This server records every costed call, but only for four API families, and a call to the fifth would be refused by the recorder (unknown family) and could not be priced. `routing-v2` stalled the same day on missing benchmark evidence, and the auto-router is the cheapest comparison arm for its measuring stick, but that arm needs recorded, correctly priced calls first.
 
 ## What Changes
 

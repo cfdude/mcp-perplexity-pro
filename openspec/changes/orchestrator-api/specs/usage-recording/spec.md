@@ -1,7 +1,7 @@
 ## MODIFIED Requirements
 
 ### Requirement: Event identity fields
-Each event SHALL carry the UTC time it was recorded, the MCP tool name (or, for a call made by a helper that no tool owns, the name its caller supplies), the API family (`agent`, `search`, `embeddings`, `decisions` or `orchestrator`), the resolved model and the requested preset when known, the upstream request or response id when given, a status, the call latency in milliseconds, and the project it was made for (a reference and the project's name at that time) or none. The status SHALL be `ok` or a category of the server's closed error vocabulary.
+Each event SHALL carry the UTC time it was recorded, the MCP tool name, the API family (`agent`, `search`, `embeddings`, `decisions` or `orchestrator`), the resolved model and the requested preset when known, the upstream request or response id when given, a status (`ok` or a category of the server's closed error vocabulary), the call latency in milliseconds, and the project it was made for (a reference and the project's name at that time) or none.
 
 #### Scenario: Preset and resolved model both kept
 - **WHEN** an Agent call requested preset `fast` and the response named model `openai/gpt-6-luna`
@@ -29,8 +29,15 @@ Each event SHALL carry the UTC time it was recorded, the MCP tool name (or, for 
 
 ## ADDED Requirements
 
+### Requirement: Tool name of a helper call
+A costed call made by a helper that no MCP tool owns SHALL be recorded under the tool name its caller supplies.
+
+#### Scenario: Helper tool name
+- **WHEN** the helper is called with tool `routing_arm`
+- **THEN** the stored event's tool is `routing_arm`
+
 ### Requirement: Orchestrator usage parsing
-The recorder SHALL parse the `usage` object of an Orchestrator Chat Completions response for API family `orchestrator`: `prompt_tokens` is input, `completion_tokens` output, `total_tokens` total, `prompt_tokens_details.cached_tokens` cache read (`cache_read_tokens`), `.cache_write_tokens` cache write (`cache_creation_tokens`), `completion_tokens_details.reasoning_tokens` reasoning. A raw mapping has cost source `none`; overlapping figures are never netted; a malformed part is unknown alone.
+The recorder SHALL parse the `usage` object of an Orchestrator Chat Completions response for API family `orchestrator`: `prompt_tokens` is input, `completion_tokens` output, `total_tokens` total, `prompt_tokens_details.cached_tokens` cache read (`cache_read_tokens`), `.cache_write_tokens` cache write (`cache_creation_tokens`), `completion_tokens_details.reasoning_tokens` reasoning. A raw mapping has cost source `none`; overlapping figures are never netted; a cache figure the response omits is 0, and a figure that is present but malformed is unknown alone (never 0).
 
 #### Scenario: Recorded cache-write response
 - **WHEN** the recorded usage of the first call of a repeated 2869-token prompt is parsed
@@ -38,7 +45,7 @@ The recorder SHALL parse the `usage` object of an Orchestrator Chat Completions 
 
 #### Scenario: Recorded cache-read response
 - **WHEN** the recorded usage of the repeat call is parsed
-- **THEN** input is 2869, cache read 2866 and cache creation 0
+- **THEN** input is 2869, cache read 2866 and cache creation 0, and `cached_tokens` (the Agent-family field) is unknown
 
 #### Scenario: Malformed details
 - **WHEN** `prompt_tokens_details` is a list and `completion_tokens` is `"5"`
