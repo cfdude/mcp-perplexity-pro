@@ -1960,7 +1960,7 @@ src/mcp_perplexity_pro/
   agent.py        Agent API request building and validation, response digestion, run_costed
                   and the research job observation
   costed.py       costed_call: the one costed-call sequence (project, timed call, record),
-                  shared by the Agent, Search, Decisions and Embeddings tools and the model matrix
+                  shared by the Agent, Search, Decisions and Embeddings tools, the Orchestrator call path and the model matrix
                   probe (which records under no project); cost_fields turns a recorded usage into
                   the result's cost
   matrix.py       the model matrix file: load with the packaged baseline, merge, atomic write under

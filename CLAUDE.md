@@ -227,7 +227,7 @@ The house convention proposed in `design.md` D10 and implemented in `storage/ses
 
 ## How to record usage
 
-Every costed upstream call (Agent, Search, Embeddings, Decisions) records one `usage_events` row.
+Every costed upstream call (Agent, Search, Embeddings, Decisions, Orchestrator) records one `usage_events` row.
 **Read `docs/how-to-record-usage.md` before adding or changing a costed call.** The hard rules:
 a new costed tool calls `costed.costed_call` (Agent tools: `agent.run_costed`) and never inlines
 `record_usage` (`rg "record_usage\(" src/` must still show only `costed.py` and the observation
