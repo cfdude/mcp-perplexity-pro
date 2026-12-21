@@ -1598,7 +1598,7 @@ What exists, and is tested offline:
 - **Local request validation.** `build_request` sends only `model`, `messages`, `max_tokens`,
   `reasoning_effort`, `routing` and `prompt_cache_key` (no `stream`, no `service_tier`), and refuses
   a bad routing block before anything is sent: `routing` needs model `perplexity/auto`, 1 to 5
-  routes with names of 1 to 64 characters (`none` is reserved), descriptions up to 1000 UTF-8 bytes,
+  routes with names of 1 to 64 ASCII letters, digits, `_`, `-` or `.` (`none` is reserved), descriptions up to 1000 UTF-8 bytes,
   at most 16384 bytes of routing in all.
 - **A recorded usage event for every call**, family `orchestrator` (the fifth, beside `agent`, `search`,
   `embeddings` and `decisions`), under the tool name the caller gives. The cost is computed from the
@@ -1642,8 +1642,9 @@ OpenAI `>272k`, `anthropic/claude-haiku-5-5` `>100k`, xAI `>=200k`.
 Live acceptance (2026-12-20, real spend about $0.045; `openspec/changes/orchestrator-api/acceptance/live-5-1.md`):
 a direct `openai/gpt-6-luna` call (13 in, 5 out) recorded 3800 nano-USD ($0.0000038); a `perplexity/auto`
 call with custom routing served by the same model recorded 3700 nano-USD; a first call with a
-7041-token prompt wrote 7038 tokens to the cache and recorded 882,550 nano-USD (3 x 100 + 7038 x 125 +
-5 x 500), and the repeat read them back for 73,180 nano-USD (3 x 100 + 7038 x 10 + 5 x 500); a model above the
+7038-token prompt wrote 7035 tokens to the cache and recorded 882,175 nano-USD (3 x 100 + 7035 x 125 +
+5 x 500), and the repeat read those 7035 tokens back and recorded 80,650 nano-USD (3 x 100 + 7035 x 10 +
+20 x 500, 13 of the 20 output tokens being reasoning); a model above the
 tier answered 402, recorded `forbidden` at cost 0. Reconciliation against the Console Billing total is
 not done yet (it is the registered epic `orchestrator-billing-reconcile`).
 

@@ -10,8 +10,9 @@ nothing to port. Eleven tools exist: `perplexity_help` (free, the server's own h
 API, one costed request per call), `perplexity_decide` (the Decisions API, one costed request per
 call), `perplexity_embed` (the Embeddings API: `index`, `search`, `status` and `delete` over a local
 vector store, one costed request per batch or search), plus `perplexity_models`,
-`perplexity_projects` and the read-only `perplexity_usage`. All four Perplexity APIs now have a
-tool, and every costed call is recorded (see "How to record usage"). Read `README.md` for the
+`perplexity_projects` and the read-only `perplexity_usage`. Four Perplexity APIs (Agent, Search,
+Decisions, Embeddings) have a tool; the fifth, the Orchestrator API, has library code only
+(`orchestrator.py`) and no tool yet; every costed call is recorded (see "How to record usage"). Read `README.md` for the
 user-facing behavior and `openspec/changes/archive/2026-10-09-py-foundation/`,
 `openspec/changes/archive/2026-10-09-py-usage-log/`,
 `openspec/changes/archive/2026-10-09-py-agent-api/`,
@@ -286,7 +287,7 @@ core); never hold a write `unit_of_work` across the upstream call; the tool's ow
 - **The TypeScript sources and their packaging and container files are deleted** on the `python-rewrite` branch. Do not
   propose converting anything back or reviving the 1.x tool names. The Sonar models and
   `/chat/completions` endpoints are retired by Perplexity and must not be called.
-- Not built yet: contextualized embeddings (`pplx-embed-context-*`), returning or exporting vectors,
+- Not built yet: `perplexity_complete` (the MCP front door of the Orchestrator API; `orchestrator.py` has no tool in front of it), contextualized embeddings (`pplx-embed-context-*`), returning or exporting vectors,
   an approximate-nearest-neighbour index, a delete of one text key, attachments on `perplexity_research` (the Agent API takes them, this server does not offer them yet), fetching a URL attachment (the provider fetches it; this server never does), audio and video (the API refuses both), the Decisions API's image input, the Search API's `people` type and page snippets, streaming, routing rules, escalation and cost ceilings (there is none:
   `high` and `xhigh` exist only behind `perplexity_research` for that reason), pruning of chats,
   jobs or usage events. Published to PyPI as `mcp-perplexity-pro` 2.0.0 (2026-10-14) through Trusted Publishing; a release is a pushed tag `v<version>` (`docs/releasing.md`).
@@ -295,7 +296,7 @@ core); never hold a write `unit_of_work` across the upstream call; the tool's ow
 
 - `.conductor/` is the pm conductor state (`state.json` is the state of record; `PROJECT.md` is
   generated, never hand-edit it). `openspec/` holds change records: `openspec/changes/<id>/`
-  (`proposal.md`, `design.md`, `specs/*/spec.md`, `tasks.md`). There is no change in flight (`py-cli`, `agent-help` and `routing-modes-config` are archived by their last tasks, `py-foundation`, `py-usage-log`, `py-agent-api`, `py-search-api`, `py-decisions-tool`, `py-embeddings` and `py-agent-citation-fixes` are all archived under `openspec/changes/archive/`). `docs/lessons/` holds process lessons
+  (`proposal.md`, `design.md`, `specs/*/spec.md`, `tasks.md`). The change `orchestrator-api` is in flight until it is archived; these are already archived (`py-cli`, `agent-help` and `routing-modes-config` are archived by their last tasks, `py-foundation`, `py-usage-log`, `py-agent-api`, `py-search-api`, `py-decisions-tool`, `py-embeddings` and `py-agent-citation-fixes` are all archived under `openspec/changes/archive/`). `docs/lessons/` holds process lessons
   with their enforcement points.
 - Commits are conventional (`feat|fix|docs|test|chore(scope): subject`), one per task, with the
   task's `tasks.md` checkbox ticked in the same commit.
