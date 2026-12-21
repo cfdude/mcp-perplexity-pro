@@ -67,7 +67,7 @@ def test_a_missing_or_non_mapping_usage_is_empty(raw):
 
 
 def test_the_parser_is_registered_for_the_embeddings_family():
-    assert set(_PARSERS) == {"agent", "embeddings"}
+    assert set(_PARSERS) == {"agent", "embeddings", "orchestrator"}
 
 
 async def test_record_usage_parses_a_raw_mapping_with_the_registered_parser(make_settings):

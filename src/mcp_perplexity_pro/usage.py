@@ -228,6 +228,7 @@ _INPUT_DETAILS = {
     "cached_tokens": "cached_tokens",
 }
 _OUTPUT_DETAILS = {"reasoning_tokens": "reasoning_tokens"}
+_OMITTED = object()  # a key the response does not carry, as against one it carries as null
 _COST_KEYS = {
     "input_cost": "input_cost_nano",
     "output_cost": "output_cost_nano",
@@ -427,6 +428,70 @@ def usage_from_embeddings_response(usage: object) -> Usage:
         return Usage()
 
 
+def _parse_orchestrator(usage: Mapping) -> Usage:
+    """The Chat Completions ``usage`` object of the Orchestrator API (usage-recording
+    "Orchestrator usage parsing"). ``prompt_tokens`` and ``completion_tokens`` already contain the
+    cache and reasoning buckets, so nothing is netted. A cache figure the response omits is 0; one
+    that is present but unreadable (not a count, null, or inside a malformed ``details`` object) is
+    unknown alone, never 0. An omitted reasoning figure is unknown (it was never promised)."""
+    problems: list[str] = []
+    figures: dict[str, object] = {}
+    for key, target in (
+        ("prompt_tokens", "input_tokens"),
+        ("completion_tokens", "output_tokens"),
+        ("total_tokens", "total_tokens"),
+    ):
+        figures.update(_read_figures(usage, {key: target}, to_tokens, "usage", problems))
+    cache = {"cached_tokens": "cache_read_tokens", "cache_write_tokens": "cache_creation_tokens"}
+    details = usage.get("prompt_tokens_details", _OMITTED)
+    if details is _OMITTED:
+        figures.update(dict.fromkeys(cache.values(), 0))
+    elif not isinstance(details, Mapping):
+        problems.append("prompt_tokens_details")
+        figures.update(dict.fromkeys(cache.values()))
+    else:
+        for key, target in cache.items():
+            if key not in details:
+                figures[target] = 0
+                continue
+            figures[target] = to_tokens(details[key])
+            if figures[target] is None:
+                problems.append(f"prompt_tokens_details.{key}")
+    figures.update(
+        _read_figures(
+            usage.get("completion_tokens_details"),
+            _OUTPUT_DETAILS,
+            to_tokens,
+            "completion_tokens_details",
+            problems,
+        )
+    )
+    if problems:
+        logger.warning(
+            "orchestrator usage: unusable figures treated as unknown: %s", "; ".join(problems)
+        )
+    return Usage(raw=dict(usage), **figures)
+
+
+def usage_from_orchestrator_response(usage: object) -> Usage:
+    """Parse the ``usage`` object of an Orchestrator Chat Completions response. Never raises.
+
+    The response carries no cost, so the result has cost source ``none``; the costed helper
+    prices it from the tokens (``orchestrator.orchestrator_usage``). ``None`` or a non-mapping is
+    ``Usage()``. The recorder runs this itself for ``api="orchestrator"`` given a raw mapping.
+    """
+    if usage is None:
+        return Usage()
+    try:
+        if not isinstance(usage, Mapping):
+            logger.warning("orchestrator usage: not a mapping (%s)", type(usage).__name__)
+            return Usage()
+        return _parse_orchestrator(usage)
+    except Exception:  # total by contract
+        logger.warning("orchestrator usage: could not be parsed", exc_info=True)
+        return Usage()
+
+
 def agent_response_status(response: object) -> str | None:
     """What a caller does with a decoded Agent API response body. Never raises.
 
@@ -455,7 +520,7 @@ def agent_response_status(response: object) -> str | None:
 
 # --- The recorder (design D6, D7, D8) ---------------------------------------------------------
 
-API_FAMILIES = ("agent", "search", "embeddings", "decisions")
+API_FAMILIES = ("agent", "search", "embeddings", "decisions", "orchestrator")
 VALID_STATUSES = frozenset({"ok", *ALL_CATEGORIES})
 MAX_USAGE_JSON = 16384  # bytes; 32 times the recorded 501-byte Agent usage object
 MAX_TEXT = 512  # characters kept of an identity string (ids, model names): far above any real one
@@ -466,6 +531,7 @@ MAX_TEXT = 512  # characters kept of an identity string (ids, model names): far 
 _PARSERS: dict[str, Callable[[Mapping], Usage]] = {
     "agent": lambda usage: usage_from_agent_response(usage),
     "embeddings": lambda usage: usage_from_embeddings_response(usage),
+    "orchestrator": lambda usage: usage_from_orchestrator_response(usage),
 }
 
 
