@@ -21,3 +21,20 @@ class OrchestratorResponse(BaseModel):
     model: Any = None
     choices: Any = None
     usage: Any = None
+
+
+class OrchestratorModel(BaseModel):
+    """One ``GET /orchestrator/v1/models`` entry: the id and the base ``pricing`` as received."""
+
+    model_config = ConfigDict(extra="allow")
+
+    id: str
+    pricing: Any = None
+
+
+class OrchestratorListing(BaseModel):
+    """The listing with every entry that has a text ``id`` (the client skips and logs the rest)."""
+
+    model_config = ConfigDict(extra="allow")
+
+    data: list[OrchestratorModel]

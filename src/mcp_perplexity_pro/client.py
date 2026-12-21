@@ -27,6 +27,7 @@ from mcp_perplexity_pro.models import (
     DecisionsResponse,
     EmbeddingsResponse,
     ModelList,
+    OrchestratorListing,
     OrchestratorResponse,
     SearchResponse,
 )
@@ -410,3 +411,26 @@ class PerplexityClient:
             status_categories=ORCHESTRATOR_STATUS_CATEGORIES,
         )
         return OrchestratorCall(self._parse(OrchestratorResponse, data, path), headers)
+
+    async def list_orchestrator_models(self) -> OrchestratorListing:
+        """``GET /orchestrator/v1/models``: the models the key's usage tier can call, with base
+        pricing (free; retried like any read). ``data`` must be a list; an entry without a text
+        ``id`` is skipped and logged, so one odd entry never hides the rest."""
+        path = f"{ORCHESTRATOR_PREFIX}/models"
+        body = await self.request_json(
+            "GET", path, status_categories=ORCHESTRATOR_STATUS_CATEGORIES
+        )
+        entries = body.get("data") if isinstance(body, dict) else None
+        if not isinstance(entries, list):
+            raise PerplexityError(
+                "unexpected_response",
+                f"{path} response is missing or has an invalid required field 'data'.",
+            )
+        kept = [e for e in entries if isinstance(e, dict) and isinstance(e.get("id"), str)]
+        if len(kept) != len(entries):
+            logger.warning(
+                "orchestrator listing: %d of %d entries have no text id and were skipped",
+                len(entries) - len(kept),
+                len(entries),
+            )
+        return self._parse(OrchestratorListing, {**body, "data": kept}, path)
