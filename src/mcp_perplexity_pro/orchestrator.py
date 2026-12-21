@@ -17,6 +17,8 @@ from collections.abc import Mapping
 from dataclasses import asdict, dataclass
 from typing import Any
 
+from mcp_perplexity_pro.client import OrchestratorCall
+from mcp_perplexity_pro.costed import Recording, cost_fields, costed_call
 from mcp_perplexity_pro.errors import PerplexityError
 from mcp_perplexity_pro.pricing import (
     ORCHESTRATOR_NON_TEXT_MODELS,
@@ -372,4 +374,73 @@ def tier_report(listing: object) -> TierReport:
         unknown=unknown,
         tier_min=lower,
         tier_max=min(above) - 1 if above else None,
+    )
+
+
+# --- the costed helper -------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class CompleteResult:
+    """What ``run_complete`` returns: the digest, the cost as a tool would report it
+    (``cost_usd`` is an exact decimal string, ``None`` when unknown) and what was recorded."""
+
+    digest: Digest
+    cost_usd: str | None
+    cost_source: str
+    status: str
+    project: str | None
+    latency_ms: int
+
+
+def _interpret(call: OrchestratorCall, requested: str | None) -> Recording:
+    """The event for a 200. Total. A usage without a valid ``prompt_tokens`` and
+    ``completion_tokens`` is ``unexpected_response`` (cost unknown); a billed call with valid
+    counts is ``ok`` even when it has no readable choices."""
+    body = call.response.model_dump()
+    raw = body.get("usage")
+    served = _text_or_none(body.get("model"))
+    parsed = usage_from_orchestrator_response(raw)
+    readable = parsed.input_tokens is not None and parsed.output_tokens is not None
+    return Recording(
+        status="ok" if readable else "unexpected_response",
+        usage=orchestrator_usage(raw, served) if readable else parsed,
+        model=served,
+        preset=requested,
+        request_id=_text_or_none(body.get("id")),
+    )
+
+
+async def run_complete(
+    app: Any, *, tool: str, project: str | None, body: dict[str, Any]
+) -> CompleteResult:
+    """Send one chat completion and record it (``costed.costed_call``, its sixth caller: no new
+    ``record_usage`` site) under the caller's ``tool`` name, API family ``orchestrator``. The
+    event's model is the SERVED model, its preset the requested one (``perplexity/auto`` for a
+    routed call). Failures are recorded with their category and re-raised; a 200 whose usage
+    cannot be read is recorded ``unexpected_response`` and raises it. ``body`` comes from
+    ``build_request``. No MCP tool calls this: it is for in-process callers."""
+    requested = _text_or_none(body.get("model")) if isinstance(body, Mapping) else None
+    costed = await costed_call(
+        app,
+        tool=tool,
+        api="orchestrator",
+        project=project,
+        preset=requested,
+        call=lambda: app.client.orchestrator_complete(body),
+        record=lambda call: _interpret(call, requested),
+    )
+    if costed.status == "unexpected_response":
+        raise PerplexityError(
+            "unexpected_response",
+            "The Orchestrator response has no readable prompt_tokens and completion_tokens.",
+        )
+    cost_usd, cost_source = cost_fields(costed.recording.usage if costed.recording else None)
+    return CompleteResult(
+        digest=digest(costed.result.response.model_dump(), costed.result.headers),
+        cost_usd=cost_usd,
+        cost_source=cost_source,
+        status=costed.status or "ok",
+        project=costed.project,
+        latency_ms=costed.latency_ms,
     )

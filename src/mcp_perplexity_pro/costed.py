@@ -12,6 +12,10 @@ The interpreter (``record``) runs after the upstream call returned, when the spe
 happened, so it must never raise. ``costed_call`` defends anyway: an exception out of it is
 logged, the call is recorded as ``unexpected_response`` with no usage, and that category is
 raised. This module and the job observation are the only ``record_usage`` call sites.
+
+Callers (``rg "costed_call\\(" src/``): ``agent.run_costed``, ``search.run_search``,
+``decisions.run_decide``, ``embeddings.run_embed``, ``matrix_refresh.probe_request`` and
+``orchestrator.run_complete`` (no MCP tool in front of it; the caller names the tool).
 """
 
 from __future__ import annotations
