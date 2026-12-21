@@ -1585,6 +1585,68 @@ combinations), and `status` afterwards listed no groups. After the project itsel
 `perplexity_usage` still reported the five requests' 4086 nano-USD by its name, with 5 events
 retained.
 
+### The Orchestrator API (no tool yet)
+
+The server has the client side of Perplexity's Orchestrator API (`POST /orchestrator/v1/chat/completions`
+and `GET /orchestrator/v1/models`, OpenAI-compatible chat completions over the 53 text models of the documentation page, plus
+`perplexity/auto`, which picks a model by your routes) as library code, and **no MCP tool exposes
+it**: `tools/list` is unchanged. A future `perplexity_complete` tool (not built) would be the front
+door; until then only in-process code (`orchestrator.run_complete`) calls it.
+
+What exists, and is tested offline:
+
+- **Local request validation.** `build_request` sends only `model`, `messages`, `max_tokens`,
+  `reasoning_effort`, `routing` and `prompt_cache_key` (no `stream`, no `service_tier`), and refuses
+  a bad routing block before anything is sent: `routing` needs model `perplexity/auto`, 1 to 5
+  routes with names of 1 to 64 characters (`none` is reserved), descriptions up to 1000 UTF-8 bytes,
+  at most 16384 bytes of routing in all.
+- **A recorded usage event for every call**, family `orchestrator` (the fifth, beside `agent`, `search`,
+  `embeddings` and `decisions`), under the tool name the caller gives. The cost is computed from the
+  response's token counts at the **served** model's rate, never at `perplexity/auto` or a default: a
+  `perplexity/auto` call that the API routed to `openai/gpt-6-luna` is priced as `openai/gpt-6-luna`
+  (the response `model`; the requested model is kept in the event's preset).
+- **A cost that is unknown, never guessed.** The event keeps its token counts and records source
+  `none` when the served model is not in the price table, a count is unreadable, or the call is in
+  the long-context range of a model and the API wrote to the cache there (below).
+- **402 means `forbidden` for this API only.** A model above your usage tier answers 402; the
+  Orchestrator client reports it as `forbidden` (the recorded event has status `forbidden` and cost
+  0). Every other API keeps 402 as `unexpected_response`.
+- **A tier-aware model list** (`orchestrator.tier_report`) of what your usage tier can call, what
+  the documentation lists but your tier cannot, ids the documentation lists that the listing does
+  not, the nine image and video ids (never called here) and ids the table does not know.
+
+**Price table.** `ORCHESTRATOR_PRICES` in `pricing.py` is dated **2026-12-20** (`ORCHESTRATOR_PRICES_AS_OF`);
+the older documented prices of the Search, Decisions and Embeddings tools keep `PRICES_AS_OF`
+2026-10-29, and a stored row keeps the date of the table that priced it. Rates are integer nano-USD per
+token, read from the documentation page; for example `openai/gpt-6-luna` is $0.10 per million input
+tokens, $0.50 output, $0.01 cache read and $0.125 cache write. Two rows, `google/gemini-3.7-flash`
+and `google/gemini-3.8-flash`, carry promotional rates ($0.75 input, $3.75 output) that **expire
+2026-12-31**: re-capture and update them on or after 2027-01-01. To refresh the table, run
+`uv run python tests/capture_orchestrator.py` (it fetches the page and, with a key, the free
+`GET /orchestrator/v1/models` listing on the same day, and rewrites the two fixtures; the key is read
+in-process and never printed), update `ORCHESTRATOR_PRICES` and the date to match, and run
+`uv run pytest tests/test_pricing_orchestrator_table.py tests/test_orchestrator_tier_report.py`
+(offline) and `uv run pytest -m live tests/test_pricing_orchestrator_live.py` (live, needs a key).
+
+**Rate limit.** At usage tier 1 the Orchestrator API allows 3 requests per second. A 429 is retried
+(it is never billed) within `PERPLEXITY_MAX_RETRY_WAIT`; a call that was accepted and then times out is
+not retried, because it may have been billed.
+
+**Calls over the long-context threshold on a cache-writing model record an unknown cost.** The API
+caches automatically: in the live acceptance of 2026-12-20 a 300,040-token call to `openai/gpt-6-luna`
+(over that model's 272,000-token threshold) was accepted and the API wrote 300,037 tokens to the cache.
+The documentation gives no cache-write rate above the threshold, so the event keeps its token counts
+and records source `none` rather than guess. Long-context thresholds are as the page words them:
+OpenAI `>272k`, `anthropic/claude-haiku-5-5` `>100k`, xAI `>=200k`.
+
+Live acceptance (2026-12-20, real spend about $0.045; `openspec/changes/orchestrator-api/acceptance/live-5-1.md`):
+a direct `openai/gpt-6-luna` call (13 in, 5 out) recorded 3800 nano-USD ($0.0000038); a `perplexity/auto`
+call with custom routing served by the same model recorded 3700 nano-USD; a first call with a
+7041-token prompt wrote 7038 tokens to the cache and recorded 882,550 nano-USD (3 x 100 + 7038 x 125 +
+5 x 500), and the repeat read them back for 73,180 nano-USD (3 x 100 + 7038 x 10 + 5 x 500); a model above the
+tier answered 402, recorded `forbidden` at cost 0. Reconciliation against the Console Billing total is
+not done yet (it is the registered epic `orchestrator-billing-reconcile`).
+
 ### `perplexity_models`
 
 Lists the models available to the configured key, from the live `GET /v1/models`, with prices as
@@ -1654,8 +1716,8 @@ their calls (`perplexity_ask`, `perplexity_chat` send and `perplexity_research`,
 runs are recorded when a `perplexity_jobs` call sees them finish), and so do `perplexity_search`,
 `perplexity_decide` and `perplexity_embed`; the totals are zero on a fresh install and until one of
 them runs. A fifth family, `orchestrator`, is accepted by the recorder (`group_by` `api` reports it
-like the others); no tool makes those calls yet, so it holds no events until an in-process caller
-records some.
+like the others); no tool makes those calls (see "The Orchestrator API (no tool yet)"), so it
+holds no events until an in-process caller records some.
 
 | Argument | Type | Default | Meaning |
 |---|---|---|---|
@@ -1957,12 +2019,14 @@ src/mcp_perplexity_pro/
                   Agent calls create_run, get_run and cancel_run
   errors.py       PerplexityError and the eleven error categories
   catalog.py      model list cache, stale-on-failure rule, documented presets
+  orchestrator.py Orchestrator API client side: request validation, response digest, usage
+                  priced at the served model, tier report, run_complete (no MCP tool uses it)
   agent.py        Agent API request building and validation, response digestion, run_costed
                   and the research job observation
   costed.py       costed_call: the one costed-call sequence (project, timed call, record),
-                  shared by the Agent, Search, Decisions and Embeddings tools, the Orchestrator call path and the model matrix
-                  probe (which records under no project); cost_fields turns a recorded usage into
-                  the result's cost
+                  shared by the Agent, Search, Decisions and Embeddings tools, the Orchestrator
+                  call path and the model matrix probe (which records under no project);
+                  cost_fields turns a recorded usage into the result's cost
   matrix.py       the model matrix file: load with the packaged baseline, merge, atomic write under
                   a lock (pure, no network)
   matrix_refresh.py  the refresh task, the effort probe and the input probe of a serving process

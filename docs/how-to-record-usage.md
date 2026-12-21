@@ -2,7 +2,7 @@
 
 Moved verbatim from `CLAUDE.md` on 2026-12-20; `CLAUDE.md` keeps the hard rules and points here.
 
-Every costed upstream call (Agent, Search, Embeddings, Decisions; Orchestrator) stores one `usage_events` row
+Every costed upstream call (Agent, Search, Embeddings, Decisions, Orchestrator) stores one `usage_events` row
 through `usage.record_usage` (contract: `openspec/changes/archive/2026-10-09-py-usage-log/design.md`
 D6 to D8). SQLite has one writer and a write `unit_of_work` holds its lock until it commits, so the
 order matters:
@@ -86,3 +86,7 @@ a third by inlining the sequence above:
   model ids are exempt so they are stored as written. A project name is validated, never redacted.
 - **Money** is integer nano-USD (10^-9 USD), never a float; a cost is `reported`, `computed` or
   `none` (unknown, stored as 0). `perplexity_usage` states the sum as a lower bound.
+
+The `google/gemini-3.7-flash` and `google/gemini-3.8-flash` rows of `ORCHESTRATOR_PRICES` carry
+promotional rates that expire 2026-12-31; re-capture the price table (`tests/capture_orchestrator.py`)
+on or after 2027-01-01.

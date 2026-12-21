@@ -7,7 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- The Orchestrator API (`/orchestrator/v1/chat/completions` and `/orchestrator/v1/models`), client side only: no MCP tool exposes it and `tools/list` is unchanged. `orchestrator.py` validates a request locally (`routing` needs `perplexity/auto`, 1 to 5 routes, names of 1 to 64 characters other than `none`, descriptions up to 1000 bytes, 16384 bytes of routing), digests a response with its `x-perplexity-autoroute-*` headers, reports which listed models a usage tier can call, and `run_complete` makes one recorded call. A fifth usage family, `orchestrator`, is accepted by the recorder and read by `perplexity_usage`. The cost is computed from tokens at the SERVED model's rate from `ORCHESTRATOR_PRICES` (53 text models, dated 2026-12-20; the earlier documented prices keep 2026-10-29), is unknown (source `none`, token counts kept) whenever it cannot be priced, and a 402 is `forbidden` for this API only. In the live acceptance of 2026-12-20 a 300,040-token call on a model with a long-context range recorded an unknown cost because the API wrote the prompt to its cache automatically and the page gives no cache-write rate above the threshold. The `google/gemini-3.7-flash` and `google/gemini-3.8-flash` promotional rates expire 2026-12-31. Refresh the table with `tests/capture_orchestrator.py`.
+
 ### Changed
+
+- `request_json` takes two optional hooks, `on_response` and `status_categories`, both off by default, so every other call behaves as before; `computed_usage` takes an optional `price_table` date (default unchanged).
 
 - Agent requests (`perplexity_ask`, `perplexity_chat`, `perplexity_research`) name the preset in the `effort` body field instead of the deprecated `preset`. Depth names and the `depth` argument are unchanged, and a response whose `effort` and `preset` are versioned (`fast@2026-10-16.0`) is read, stored and recorded as before. The documented preset table (`perplexity_models` `presets`) follows the documentation of 2026-10-29.
 - `perplexity_decide` accepts eight model names: `pplx-decider-v1.1-27b` (still the default), `pplx-decider-v1-27b`, `pplx-decider-v1.2`, `pplx-decider-flash-v1.2`, the `latest` and flash `latest` aliases and their `perplexity/` forms. The flash models cost $0.01 per million input tokens against $0.02 for the others, and the price follows the name the request used. `PRICES_AS_OF` is 2026-10-29.
