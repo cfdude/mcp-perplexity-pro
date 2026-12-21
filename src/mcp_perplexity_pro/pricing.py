@@ -258,6 +258,23 @@ ORCHESTRATOR_PRICES: dict[str, OrchestratorPrice] = {
 }
 
 
+# The image and video models of the page (priced per token, image or second, and never called on
+# ``/chat/completions``). They are NOT in ``ORCHESTRATOR_PRICES``: the listing carries them, some
+# with zero rates, and the tier report names them so they are neither callable text nor unknown.
+# A test pins this tuple to the recorded page's Image Models and Video Models tables.
+ORCHESTRATOR_NON_TEXT_MODELS: tuple[str, ...] = (
+    "openai/gpt-image-2.6-sunburst",
+    "openai/gpt-image-2.6-flare",
+    "openai/gpt-image-2.5-sunburst",
+    "openai/gpt-image-2.5-flare",
+    "openai/gpt-image-2",
+    "google/nano-banana-3",
+    "google/nano-banana-2.1",
+    "bytedance/seedream-5",
+    "bytedance/seedance-2-5",
+)
+
+
 _MAX_COUNT = 10**12  # a trillion tokens in one call is far above any context window
 
 

@@ -18,7 +18,12 @@ from dataclasses import asdict, dataclass
 from typing import Any
 
 from mcp_perplexity_pro.errors import PerplexityError
-from mcp_perplexity_pro.pricing import ORCHESTRATOR_PRICES_AS_OF, orchestrator_cost_nano
+from mcp_perplexity_pro.pricing import (
+    ORCHESTRATOR_NON_TEXT_MODELS,
+    ORCHESTRATOR_PRICES,
+    ORCHESTRATOR_PRICES_AS_OF,
+    orchestrator_cost_nano,
+)
 from mcp_perplexity_pro.usage import Usage, computed_usage, usage_from_orchestrator_response
 
 logger = logging.getLogger(__name__)
@@ -278,3 +283,93 @@ def orchestrator_usage(raw: object, served_model: object) -> Usage:
     except Exception:  # total by contract
         logger.warning("orchestrator usage: cost could not be computed", exc_info=True)
         return Usage()
+
+
+# --- the tier-aware listing report -------------------------------------------------------------
+
+TOKEN_UNIT = "usd_per_1m_tokens"
+ZDR_CAVEAT = (
+    "The listing ignores zero data retention and organization model settings, so a listed model "
+    "may still return 403 (forbidden). Callable here means the usage tier allows it."
+)
+
+
+@dataclass(frozen=True)
+class TierReport:
+    """Which documented models the account's usage tier can call, from one listing.
+
+    ``callable``: listed and in the price table. ``not_callable``: documented, unlisted and above
+    the account's tier. ``documented_not_listed``: documented, unlisted, at or below the tier (a
+    retired or lagging model; it bounds nothing). ``non_text``: listed image and video models.
+    ``unknown``: listed ids on neither list of the page (a call to one records an unknown cost).
+    ``tier_min``/``tier_max``: the usage tier the listing implies (``tier_max`` ``None`` is open
+    upward). Every list is sorted."""
+
+    callable: list[str]
+    not_callable: list[str]
+    documented_not_listed: list[str]
+    non_text: list[str]
+    unknown: list[str]
+    tier_min: int
+    tier_max: int | None
+    caveat: str = ZDR_CAVEAT
+
+    def as_text(self) -> str:
+        top = "and above" if self.tier_max is None else f"to {self.tier_max}"
+        lines = [
+            f"Implied usage tier: {self.tier_min} {top}.",
+            f"{len(self.callable)} callable text models: {', '.join(self.callable) or 'none'}.",
+            f"Documented, not callable at this tier: {', '.join(self.not_callable) or 'none'}.",
+            "Documented, not listed: " + (", ".join(self.documented_not_listed) or "none") + ".",
+            f"Listed non-text (image or video) models: {', '.join(self.non_text) or 'none'}.",
+            f"Listed, unknown to the table: {', '.join(self.unknown) or 'none'}.",
+            self.caveat,
+        ]
+        return "\n".join(lines)
+
+
+def _listed_ids(listing: object) -> list[str]:
+    """The text ids of a listing (the client's ``OrchestratorListing`` or its raw mapping),
+    ignoring any entry whose pricing unit is not per million tokens."""
+    entries = (
+        listing.get("data") if isinstance(listing, Mapping) else getattr(listing, "data", None)
+    )
+    ids: list[str] = []
+    for item in entries if isinstance(entries, list) else []:
+        if isinstance(item, Mapping):
+            model_id, pricing = item.get("id"), item.get("pricing")
+        else:
+            model_id, pricing = getattr(item, "id", None), getattr(item, "pricing", None)
+        unit = pricing.get("unit") if isinstance(pricing, Mapping) else None
+        if isinstance(model_id, str) and unit in (None, TOKEN_UNIT) and model_id not in ids:
+            ids.append(model_id)
+    return ids
+
+
+def tier_report(listing: object) -> TierReport:
+    """The tier-aware report of a listing. Pure and network-free; never raises.
+
+    Lower bound: the highest minimum tier among listed known models. Upper bound: the lowest
+    minimum tier above the lower bound among unlisted documented models, minus 1, open upward when
+    there is none (so it is never below the lower bound)."""
+    try:
+        ids = _listed_ids(listing)
+    except Exception:  # total by contract
+        logger.warning("orchestrator tier report: listing could not be read", exc_info=True)
+        ids = []
+    listed = set(ids)
+    known = sorted(listed & ORCHESTRATOR_PRICES.keys())
+    non_text = sorted(listed & set(ORCHESTRATOR_NON_TEXT_MODELS))
+    unknown = sorted(listed - ORCHESTRATOR_PRICES.keys() - set(ORCHESTRATOR_NON_TEXT_MODELS))
+    lower = max((ORCHESTRATOR_PRICES[m].usage_tier for m in known), default=0)
+    unlisted = {m: p.usage_tier for m, p in ORCHESTRATOR_PRICES.items() if m not in listed}
+    above = [tier for tier in unlisted.values() if tier > lower]
+    return TierReport(
+        callable=known,
+        not_callable=sorted(m for m, tier in unlisted.items() if tier > lower),
+        documented_not_listed=sorted(m for m, tier in unlisted.items() if tier <= lower),
+        non_text=non_text,
+        unknown=unknown,
+        tier_min=lower,
+        tier_max=min(above) - 1 if above else None,
+    )
