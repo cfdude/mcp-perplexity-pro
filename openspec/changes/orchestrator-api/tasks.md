@@ -50,5 +50,5 @@
 ## 7. Documentation (after Gate 2 is clean)
 
 - [x] 7.1 `README.md` (an Orchestrator section: what is and is not exposed, the fifth API family in the usage section, the price table date and how to refresh it, the tier 1 rate limit note), `CLAUDE.md` (module table row for `orchestrator.py`, caller count of `costed_call`, family list, the no-tool statement and the `perplexity_complete` follow-up; keep the pm block byte-identical), `CHANGELOG.md` under Unreleased, a check that every dollar figure and example matches the acceptance output
-- [ ] 7.2 Record Gate 2 again over the docs range after a fresh-context check of the documentation diff; verify the recorded head equals the last attributed commit before the archive task runs
+- [x] 7.2 Record Gate 2 again over the docs range after a fresh-context check of the documentation diff; verify the recorded head equals the last attributed commit before the archive task runs
 - [ ] 7.3 Archive the change (`/opsx:archive orchestrator-api`), then the epic disposition with `update-epic orchestrator-api --status archived --outcome delivered --reason "<what shipped>" --no-deferrals` <!-- pm:lifecycle -->
