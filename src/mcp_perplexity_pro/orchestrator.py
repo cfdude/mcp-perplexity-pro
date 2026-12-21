@@ -10,11 +10,16 @@ from __future__ import annotations
 
 import copy
 import json
+import logging
+import math
 import re
 from collections.abc import Mapping
+from dataclasses import asdict, dataclass
 from typing import Any
 
 from mcp_perplexity_pro.errors import PerplexityError
+
+logger = logging.getLogger(__name__)
 
 AUTO_MODEL = "perplexity/auto"
 
@@ -150,3 +155,88 @@ def build_request(
         if value is not None:
             body[field] = value
     return body
+
+
+# --- the response digest ----------------------------------------------------------------------
+
+_AUTOROUTE = "x-perplexity-autoroute-"
+
+
+@dataclass(frozen=True)
+class Digest:
+    """What a caller reads from one completion: the SERVED model, the text, the usage mapping as
+    received and the four ``x-perplexity-autoroute-*`` facts. ``None`` is "not readable or not
+    sent", never an empty string."""
+
+    model: str | None = None
+    id: str | None = None
+    finish_reason: Any = None
+    content: Any = None
+    usage: Mapping[str, Any] | None = None
+    outcome: str | None = None
+    route: str | None = None
+    confidence: float | None = None
+    effort: str | None = None
+
+    def as_dict(self) -> dict[str, Any]:
+        return asdict(self)
+
+
+def _text_or_none(value: object) -> str | None:
+    return value if isinstance(value, str) and value != "" else None
+
+
+def _header_facts(headers: object) -> dict[str, Any]:
+    """The autoroute headers, matched case-insensitively. An unrecognized value is kept."""
+    if not isinstance(headers, Mapping):
+        return {}
+    seen = {str(k).lower(): v for k, v in headers.items()}
+
+    def get(name: str) -> str | None:
+        return _text_or_none(seen.get(_AUTOROUTE + name))
+
+    confidence = None
+    raw = get("confidence")
+    if raw is not None:
+        try:
+            number = float(raw)
+        except ValueError:
+            number = math.nan
+        confidence = number if math.isfinite(number) else None
+    return {
+        "outcome": get("outcome"),
+        "route": get("route"),
+        "confidence": confidence,
+        "effort": get("effort"),
+    }
+
+
+def _body_facts(body: object) -> dict[str, Any]:
+    if not isinstance(body, Mapping):
+        return {}
+    facts: dict[str, Any] = {
+        "model": _text_or_none(body.get("model")),
+        "id": _text_or_none(body.get("id")),
+    }
+    usage = body.get("usage")
+    facts["usage"] = usage if isinstance(usage, Mapping) else None
+    choices = body.get("choices")
+    first = choices[0] if isinstance(choices, list) and choices else None
+    if isinstance(first, Mapping):
+        facts["finish_reason"] = first.get("finish_reason")
+        message = first.get("message")
+        if isinstance(message, Mapping):
+            facts["content"] = message.get("content")
+    return facts
+
+
+def digest(body: object, headers: object = None) -> Digest:
+    """The digest of one response body and its headers. Total: whatever cannot be read is
+    ``None`` and nothing raises (a billed response must never be lost to an odd shape)."""
+    facts: dict[str, Any] = {}
+    for read, source in ((_body_facts, body), (_header_facts, headers)):
+        try:
+            facts.update(read(source))
+        except Exception:  # total by contract
+            logger.warning("orchestrator digest: part of a response could not be read")
+    return Digest(**facts)
