@@ -12,6 +12,7 @@ import random
 import re
 import time
 from collections.abc import Awaitable, Callable, Mapping
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from email.utils import parsedate_to_datetime
 from typing import Any, TypeVar
@@ -26,6 +27,7 @@ from mcp_perplexity_pro.models import (
     DecisionsResponse,
     EmbeddingsResponse,
     ModelList,
+    OrchestratorResponse,
     SearchResponse,
 )
 from mcp_perplexity_pro.probe_media import probe_input_body
@@ -59,6 +61,23 @@ _TIMEOUT_NAMES = (
     (httpx2.WriteTimeout, "write"),
     (httpx2.PoolTimeout, "pool"),
 )
+
+
+# The response headers an Orchestrator call keeps: the request id and rate limits for diagnosis and
+# the ``x-perplexity-autoroute-*`` facts of a routed call. Nothing else (no cookies).
+_ORCHESTRATOR_HEADER_PREFIXES = ("x-ratelimit-", "x-perplexity-autoroute-")
+ORCHESTRATOR_PREFIX = "/orchestrator/v1"
+# A 402 here is "this key's usage tier may not call this model", the same thing a 403 means for
+# zero data retention; every other API keeps the shared mapping (orchestrator-api design D5).
+ORCHESTRATOR_STATUS_CATEGORIES = {402: "forbidden"}
+
+
+@dataclass(frozen=True)
+class OrchestratorCall:
+    """A parsed Orchestrator response with the diagnostic headers it came with (lower-case)."""
+
+    response: OrchestratorResponse
+    headers: dict[str, str]
 
 
 class PerplexityClient:
@@ -364,3 +383,30 @@ class PerplexityClient:
         path = "/v1/embeddings"
         data = await self.request_json("POST", path, json=body)
         return self._parse(EmbeddingsResponse, data, path)
+
+    async def orchestrator_complete(self, body: dict[str, Any]) -> OrchestratorCall:
+        """``POST /orchestrator/v1/chat/completions`` (billed: never replayed after a response
+        other than 429, or after a timeout once sent). Non-streaming, with the Agent read timeout
+        because a reasoning model with a large ``max_tokens`` can exceed the general one. 402 is
+        ``forbidden`` for this API only. Returns the tolerant response and its diagnostic
+        headers."""
+        path = f"{ORCHESTRATOR_PREFIX}/chat/completions"
+        headers: dict[str, str] = {}
+
+        def keep(response: httpx2.Response) -> None:
+            headers.update(
+                (name.lower(), value)
+                for name, value in response.headers.items()
+                if name.lower() == "x-request-id"
+                or name.lower().startswith(_ORCHESTRATOR_HEADER_PREFIXES)
+            )
+
+        data = await self.request_json(
+            "POST",
+            path,
+            json=body,
+            timeout=self._agent_timeout,
+            on_response=keep,
+            status_categories=ORCHESTRATOR_STATUS_CATEGORIES,
+        )
+        return OrchestratorCall(self._parse(OrchestratorResponse, data, path), headers)
