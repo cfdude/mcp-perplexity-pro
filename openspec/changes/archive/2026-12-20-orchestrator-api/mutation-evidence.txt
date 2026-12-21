@@ -1,0 +1,113 @@
+Mutation evidence for orchestrator-api task 6.6 (2026-12-20)
+Method: each mutant replaces exactly one source string (pattern occurs once, checked), runs the
+targeted test files (14 files) without -x to list every failing test, then the suite, then
+restores the file; `git diff --stat` was empty after every mutant (diff_empty=True for all 30).
+Harness: scratchpad mutate.py / suite_mut.py (not committed; the table below is the record).
+
+Suite note: the first full-suite pass ran as a background job, where SIGINT is ignored, so
+tests/test_command_run.py::test_ctrl_c_during_a_call_exits_130_without_a_traceback hung or failed
+for reasons unrelated to any mutant (it passes alone and in a foreground full run: 4237 passed).
+Those -x suite results therefore proved nothing and are not used. Instead the targeted files (all
+members of the suite, so a failure there fails the suite) are the per-mutant evidence, and one
+mutant per guard (8) was re-run against the WHOLE suite with that single test deselected.
+
+SURVIVING MUTANTS: 0 of 30. No new test was needed.
+
+[00] guard: family allowlist | mutation: accepted-family check removed
+     targeted tests failed: 5; e.g. test_a_family_outside_the_five_is_still_refused[Orchestrator]; test_a_family_outside_the_five_is_still_refused[chat]; test_a_family_outside_the_five_is_still_refused[orchestrate]
+     whole suite (ctrl_c test deselected): 9 failed; 9 failed, 4227 passed, 1 skipped, 19 deselected in 164.46s (0:02:44)
+     restored: git diff empty
+[01] guard: family allowlist | mutation: orchestrator dropped from API_FAMILIES
+     targeted tests failed: 23; e.g. test_a_402_is_recorded_forbidden_cost_zero_and_raised; test_a_billed_call_without_choices_is_ok_with_a_computed_cost; test_a_cache_write_call_is_priced_with_its_cache_counts
+     restored: git diff empty
+[02] guard: 402 override | mutation: override ignored in error_from_response
+     targeted tests failed: 5; e.g. test_a_402_is_forbidden_only_where_the_caller_says_so; test_a_402_is_recorded_forbidden_cost_zero_and_raised; test_an_unknown_override_category_is_refused_at_construction_of_the_error
+     whole suite (ctrl_c test deselected): 6 failed; 6 failed, 4230 passed, 1 skipped, 19 deselected in 163.85s (0:02:43)
+     restored: git diff empty
+[03] guard: 402 override | mutation: override table emptied
+     targeted tests failed: 2; e.g. test_a_402_is_recorded_forbidden_cost_zero_and_raised; test_recorded_errors_map_by_status_and_keep_the_api_message[orchestrator_tier_402-forbidden-402-requires usage tier 2 or higher]
+     restored: git diff empty
+[04] guard: 402 override | mutation: 402 made forbidden for every API
+     targeted tests failed: 13; e.g. test_error_from_response_without_an_override_is_unchanged; test_every_other_api_keeps_402_as_unexpected_response[agent]; test_every_other_api_keeps_402_as_unexpected_response[cancel_run]
+     restored: git diff empty
+[05] guard: routing validator | mutation: _check_routing never called
+     targeted tests failed: 54; e.g. test_a_description_is_non_empty_text_of_at_most_1000_utf8_bytes[5]; test_a_description_is_non_empty_text_of_at_most_1000_utf8_bytes[None]; test_a_description_is_non_empty_text_of_at_most_1000_utf8_bytes[\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9]
+     whole suite (ctrl_c test deselected): 54 failed; 54 failed, 4182 passed, 1 skipped, 19 deselected in 162.77s (0:02:42)
+     restored: git diff empty
+[06] guard: routing validator | mutation: reserved route name allowed
+     targeted tests failed: 1; e.g. test_a_route_name_is_one_to_64_of_letters_digits_underscore_dash_dot_and_not_none[none]
+     restored: git diff empty
+[07] guard: routing validator | mutation: route count cap off by one
+     targeted tests failed: 1; e.g. test_routes_must_be_a_list_of_one_to_five[routes5]
+     restored: git diff empty
+[08] guard: routing validator | mutation: routing needs auto removed
+     targeted tests failed: 3; e.g. test_nothing_is_sent_for_a_refused_request; test_routing_needs_the_auto_model[anthropic/claude-sonnet-5]; test_routing_needs_the_auto_model[openai/gpt-6-luna]
+     restored: git diff empty
+[09] guard: routing validator | mutation: description byte cap off by one
+     targeted tests failed: 1; e.g. test_a_description_is_non_empty_text_of_at_most_1000_utf8_bytes[xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx]
+     restored: git diff empty
+[10] guard: routing validator | mutation: routing size cap off by one
+     targeted tests failed: 1; e.g. test_the_serialized_routing_object_is_limited_to_16384_bytes
+     restored: git diff empty
+[11] guard: routing validator | mutation: duplicate route name allowed
+     targeted tests failed: 1; e.g. test_route_names_must_be_unique
+     restored: git diff empty
+[12] guard: routing validator | mutation: effort conflict allowed
+     targeted tests failed: 1; e.g. test_a_request_effort_beside_routing_auto_effort_is_refused
+     restored: git diff empty
+[13] guard: unknown cost | mutation: unlisted model priced at a default row
+     targeted tests failed: 9; e.g. test_a_model_not_in_the_table_is_unknown; test_a_model_removed_from_the_table_makes_the_call_cost_unknown; test_adding_a_model_is_priced_only_with_a_row[openai/gpt-6-luna]
+     whole suite (ctrl_c test deselected): 9 failed; 9 failed, 4227 passed, 1 skipped, 19 deselected in 164.04s (0:02:44)
+     restored: git diff empty
+[14] guard: unknown cost | mutation: cache write in long-context range priced
+     targeted tests failed: 2; e.g. test_a_long_context_call_with_a_cache_write_is_unknown; test_the_boundary_token_count_with_a_cache_write_is_unknown_never_mixed_rates
+     restored: git diff empty
+[15] guard: unknown cost | mutation: cache counts above prompt allowed
+     targeted tests failed: 1; e.g. test_cache_counts_above_the_prompt_are_unknown
+     restored: git diff empty
+[16] guard: unknown cost | mutation: cache write without a rate priced at 0
+     targeted tests failed: 1; e.g. test_a_missing_cache_write_rate_is_unknown_only_when_the_count_is_positive
+     restored: git diff empty
+[17] guard: unknown cost | mutation: negative or bool token counts accepted
+     targeted tests failed: 5; e.g. test_unusable_counts_are_unknown_and_never_raise[-1]; test_unusable_counts_are_unknown_and_never_raise[1000000000000000000000000000000]; test_unusable_counts_are_unknown_and_never_raise[1000000000001]
+     restored: git diff empty
+[18] guard: unknown cost | mutation: unpriceable call recorded as computed zero
+     targeted tests failed: 17; e.g. test_a_model_removed_from_the_table_makes_the_call_cost_unknown; test_adding_a_model_is_priced_only_with_a_row[openai/gpt-6-luna]; test_adding_a_model_is_priced_only_with_a_row[xai/grok-4.7]
+     restored: git diff empty
+[19] guard: served-model pricing | mutation: priced at the requested model
+     targeted tests failed: 2; e.g. test_an_auto_call_is_recorded_at_the_served_model_with_the_requested_preset; test_an_unknown_served_model_is_ok_with_cost_unknown
+     whole suite (ctrl_c test deselected): 2 failed; 2 failed, 4234 passed, 1 skipped, 19 deselected in 168.06s (0:02:48)
+     restored: git diff empty
+[20] guard: served-model pricing | mutation: priced at a fixed model
+     targeted tests failed: 4; e.g. test_a_billed_call_without_choices_is_ok_with_a_computed_cost; test_a_cache_write_call_is_priced_with_its_cache_counts; test_an_auto_call_is_recorded_at_the_served_model_with_the_requested_preset
+     restored: git diff empty
+[21] guard: cache absent vs unreadable | mutation: absent prompt_tokens_details read as unknown
+     targeted tests failed: 1; e.g. test_an_omitted_cache_figure_is_zero_never_unknown[usage0]
+     whole suite (ctrl_c test deselected): 1 failed; 1 failed, 4235 passed, 1 skipped, 19 deselected in 163.39s (0:02:43)
+     restored: git diff empty
+[22] guard: cache absent vs unreadable | mutation: malformed details read as 0
+     targeted tests failed: 2; e.g. test_an_unreadable_cache_figure_is_cost_none_tokens_kept; test_malformed_details_are_unknown_alone_and_each_problem_is_logged
+     restored: git diff empty
+[23] guard: cache absent vs unreadable | mutation: absent cache key inside details read as unknown
+     targeted tests failed: 2; e.g. test_an_omitted_cache_figure_is_zero_never_unknown[usage1]; test_an_omitted_cache_figure_is_zero_never_unknown[usage2]
+     restored: git diff empty
+[24] guard: long-context boundary | mutation: '>' threshold treated as '>='
+     targeted tests failed: 2; e.g. test_boundaries_follow_the_pages_wording[anthropic/claude-haiku-5-5-100000-100-500]; test_boundaries_follow_the_pages_wording[openai/gpt-6.1-sol-272000-2000-10000]
+     whole suite (ctrl_c test deselected): 2 failed; 2 failed, 4234 passed, 1 skipped, 19 deselected in 163.42s (0:02:43)
+     restored: git diff empty
+[25] guard: long-context boundary | mutation: xAI '>=' threshold treated as '>'
+     targeted tests failed: 2; e.g. test_boundaries_follow_the_pages_wording[xai/grok-4.7-200000-4000-12000]; test_the_boundary_token_count_with_a_cache_write_is_unknown_never_mixed_rates
+     restored: git diff empty
+[26] guard: long-context boundary | mutation: long-context rates never applied
+     targeted tests failed: 7; e.g. test_a_long_context_call_with_a_cache_write_is_unknown; test_above_the_long_context_threshold_the_long_rates_apply_throughout; test_boundaries_follow_the_pages_wording[anthropic/claude-haiku-5-5-100001-500-2500]
+     restored: git diff empty
+[27] guard: tier-range upper bound | mutation: tier_max not reduced by one
+     targeted tests failed: 3; e.g. test_a_new_text_model_is_reported_unknown_to_the_table; test_a_retired_or_lagging_tier_0_model_is_documented_not_listed_and_range_stays_1_to_1; test_recorded_listing_tier_1_account
+     whole suite (ctrl_c test deselected): 3 failed; 3 failed, 4233 passed, 1 skipped, 19 deselected in 163.49s (0:02:43)
+     restored: git diff empty
+[28] guard: tier-range upper bound | mutation: tier_max always open
+     targeted tests failed: 3; e.g. test_a_new_text_model_is_reported_unknown_to_the_table; test_a_retired_or_lagging_tier_0_model_is_documented_not_listed_and_range_stays_1_to_1; test_recorded_listing_tier_1_account
+     restored: git diff empty
+[29] guard: tier-range upper bound | mutation: tier_min from the lowest listed tier
+     targeted tests failed: 5; e.g. test_a_higher_tier_account_has_lower_bound_2_and_no_upper_bound; test_a_new_text_model_is_reported_unknown_to_the_table; test_a_retired_or_lagging_tier_0_model_is_documented_not_listed_and_range_stays_1_to_1
+     restored: git diff empty

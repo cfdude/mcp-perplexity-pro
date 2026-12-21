@@ -8,6 +8,7 @@ are the stable identifiers used by every tool error.
 from __future__ import annotations
 
 import json
+from collections.abc import Mapping
 from typing import Any
 
 from fastmcp.exceptions import ToolError
@@ -106,15 +107,22 @@ def _parse_error_body(body: str) -> tuple[str | None, str | None, Any]:
 
 
 def error_from_response(
-    status: int, body: str, *, secrets: tuple[str, ...] = ()
+    status: int,
+    body: str,
+    *,
+    secrets: tuple[str, ...] = (),
+    categories: Mapping[int, str] | None = None,
 ) -> PerplexityError:
-    """Build the error for a non-success HTTP response, mapping by status (never by type)."""
+    """Build the error for a non-success HTTP response, mapping by status (never by type).
+
+    ``categories`` overrides ``category_for_status`` for the statuses it names, for one call
+    (the Orchestrator API maps 402 to ``forbidden``); an absent status keeps the shared mapping."""
     message, api_type, code = _parse_error_body(body)
     text = message or f"Perplexity API returned HTTP {status}"
     if api_type:
         text = f"{text} (type: {api_type})"
     return PerplexityError(
-        category_for_status(status),
+        (categories or {}).get(status) or category_for_status(status),
         text,
         status=status,
         api_type=api_type,

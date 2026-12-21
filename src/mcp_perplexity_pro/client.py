@@ -11,7 +11,8 @@ import logging
 import random
 import re
 import time
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Mapping
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from email.utils import parsedate_to_datetime
 from typing import Any, TypeVar
@@ -26,6 +27,8 @@ from mcp_perplexity_pro.models import (
     DecisionsResponse,
     EmbeddingsResponse,
     ModelList,
+    OrchestratorListing,
+    OrchestratorResponse,
     SearchResponse,
 )
 from mcp_perplexity_pro.probe_media import probe_input_body
@@ -59,6 +62,23 @@ _TIMEOUT_NAMES = (
     (httpx2.WriteTimeout, "write"),
     (httpx2.PoolTimeout, "pool"),
 )
+
+
+# The response headers an Orchestrator call keeps: the request id and rate limits for diagnosis and
+# the ``x-perplexity-autoroute-*`` facts of a routed call. Nothing else (no cookies).
+_ORCHESTRATOR_HEADER_PREFIXES = ("x-ratelimit-", "x-perplexity-autoroute-")
+ORCHESTRATOR_PREFIX = "/orchestrator/v1"
+# A 402 here is "this key's usage tier may not call this model", the same thing a 403 means for
+# zero data retention; every other API keeps the shared mapping (orchestrator-api design D5).
+ORCHESTRATOR_STATUS_CATEGORIES = {402: "forbidden"}
+
+
+@dataclass(frozen=True)
+class OrchestratorCall:
+    """A parsed Orchestrator response with the diagnostic headers it came with (lower-case)."""
+
+    response: OrchestratorResponse
+    headers: dict[str, str]
 
 
 class PerplexityClient:
@@ -199,6 +219,8 @@ class PerplexityClient:
         *,
         timeout: httpx2.Timeout | None = None,
         attempts: int | None = None,
+        on_response: Callable[[httpx2.Response], None] | None = None,
+        status_categories: Mapping[int, str] | None = None,
     ) -> Any:
         """Send a request, applying the retry rules, and return the parsed 2xx JSON body.
 
@@ -207,7 +229,11 @@ class PerplexityClient:
         connection failure. Every other failure is raised as ``PerplexityError`` at once.
         ``timeout`` replaces the general timeout for this call only; ``attempts`` replaces
         ``max_attempts`` for it (the routing classifier makes one attempt, so a 429 is reported
-        at once instead of being slept on until its deadline).
+        at once instead of being slept on until its deadline). ``on_response`` receives the 2xx
+        response (its headers) just before its body is returned, once per call; an exception it
+        raises is logged and ignored, so a billed body is never lost. ``status_categories`` maps
+        a status to a category for this call only (the Orchestrator API's 402). Both default to
+        off, and neither changes which responses are retried.
         """
         is_read = method.upper() == "GET"
         attempts = attempts if attempts is not None else self._settings.max_attempts
@@ -238,15 +264,26 @@ class PerplexityClient:
                 self._log_call(method, path, attempt, started, response)
                 if response.status_code < 300:
                     try:
-                        return response.json()
+                        body = response.json()
                     except ValueError:
                         raise PerplexityError(
                             "unexpected_response",
                             f"{path} returned a body that is not JSON.",
                             status=response.status_code,
                         ) from None
+                    if on_response is not None:
+                        try:
+                            on_response(response)
+                        except Exception:  # a hook must never lose a billed response
+                            logger.warning(
+                                "on_response hook for %s raised; ignored", path, exc_info=True
+                            )
+                    return body
                 error = error_from_response(
-                    response.status_code, response.text, secrets=self._secrets()
+                    response.status_code,
+                    response.text,
+                    secrets=self._secrets(),
+                    categories=status_categories,
                 )
                 if response.status_code == 429:
                     asked = self._retry_after(response.headers.get("retry-after"))
@@ -353,3 +390,53 @@ class PerplexityClient:
         path = "/v1/embeddings"
         data = await self.request_json("POST", path, json=body)
         return self._parse(EmbeddingsResponse, data, path)
+
+    async def orchestrator_complete(self, body: dict[str, Any]) -> OrchestratorCall:
+        """``POST /orchestrator/v1/chat/completions`` (billed: never replayed after a response
+        other than 429, or after a timeout once sent). Non-streaming, with the Agent read timeout
+        because a reasoning model with a large ``max_tokens`` can exceed the general one. 402 is
+        ``forbidden`` for this API only. Returns the tolerant response and its diagnostic
+        headers."""
+        path = f"{ORCHESTRATOR_PREFIX}/chat/completions"
+        headers: dict[str, str] = {}
+
+        def keep(response: httpx2.Response) -> None:
+            headers.update(
+                (name.lower(), value)
+                for name, value in response.headers.items()
+                if name.lower() == "x-request-id"
+                or name.lower().startswith(_ORCHESTRATOR_HEADER_PREFIXES)
+            )
+
+        data = await self.request_json(
+            "POST",
+            path,
+            json=body,
+            timeout=self._agent_timeout,
+            on_response=keep,
+            status_categories=ORCHESTRATOR_STATUS_CATEGORIES,
+        )
+        return OrchestratorCall(self._parse(OrchestratorResponse, data, path), headers)
+
+    async def list_orchestrator_models(self) -> OrchestratorListing:
+        """``GET /orchestrator/v1/models``: the models the key's usage tier can call, with base
+        pricing (free; retried like any read). ``data`` must be a list; an entry without a text
+        ``id`` is skipped and logged, so one odd entry never hides the rest."""
+        path = f"{ORCHESTRATOR_PREFIX}/models"
+        body = await self.request_json(
+            "GET", path, status_categories=ORCHESTRATOR_STATUS_CATEGORIES
+        )
+        entries = body.get("data") if isinstance(body, dict) else None
+        if not isinstance(entries, list):
+            raise PerplexityError(
+                "unexpected_response",
+                f"{path} response is missing or has an invalid required field 'data'.",
+            )
+        kept = [e for e in entries if isinstance(e, dict) and isinstance(e.get("id"), str)]
+        if len(kept) != len(entries):
+            logger.warning(
+                "orchestrator listing: %d of %d entries have no text id and were skipped",
+                len(entries) - len(kept),
+                len(entries),
+            )
+        return self._parse(OrchestratorListing, {**body, "data": kept}, path)

@@ -1,0 +1,151 @@
+{
+  "source": "https://docs.perplexity.ai/docs/orchestrator/models.md",
+  "tabs": {
+    "Anthropic": {
+      "table": [
+        "| Model | Usage tier | Context window | Max output | Input (\\$/1M) | Output (\\$/1M) | Cache read (\\$/1M) |",
+        "| - | :-: | -: | -: | -: | -: | -: |",
+        "| `anthropic/claude-fable-5-2` | Tier 2 | 1,000,000 | 128,000 | 8.00 | 40.00 | 0.20 |",
+        "| `anthropic/claude-fable-5-1` | Tier 2 | 1,000,000 | 128,000 | 10.00 | 50.00 | 0.25 |",
+        "| `anthropic/claude-fable-5` | Tier 2 | 1,000,000 | 128,000 | 10.00 | 50.00 | 1.00 |",
+        "| `anthropic/claude-opus-5-5` | Tier 2 | 1,000,000 | 128,000 | 4.00 | 20.00 | 0.20 |",
+        "| `anthropic/claude-opus-5` | Tier 2 | 1,000,000 | 128,000 | 5.00 | 25.00 | 0.50 |",
+        "| `anthropic/claude-sonnet-5-5` | Tier 1 | 1,000,000 | 128,000 | 2.00 | 10.00 | 0.10 |",
+        "| `anthropic/claude-sonnet-5` | Tier 1 | 1,000,000 | 64,000 | 2.00 | 10.00 | 0.20 |",
+        "| `anthropic/claude-haiku-5-5` | Tier 1 | 1,000,000 | 128,000 | 0.10 (≤100k) 0.50 (>100k) | 0.50 (≤100k) 2.50 (>100k) | 0.01 (≤100k) 0.05 (>100k) |",
+        "| `anthropic/claude-opus-4-8` | Tier 1 | 1,000,000 | 128,000 | 5.00 | 25.00 | 0.50 |",
+        "| `anthropic/claude-opus-4-7` | Tier 1 | 1,000,000 | 128,000 | 5.00 | 25.00 | 0.50 |",
+        "| `anthropic/claude-opus-4-6` | Tier 1 | 1,000,000 | 128,000 | 5.00 | 25.00 | 0.50 |",
+        "| `anthropic/claude-opus-4-5` | Tier 1 | 200,000 | 64,000 | 5.00 | 25.00 | 0.50 |",
+        "| `anthropic/claude-sonnet-4-6` | Tier 1 | 1,000,000 | 64,000 | 3.00 | 15.00 | 0.30 |",
+        "| `anthropic/claude-sonnet-4-5` | Tier 1 | 200,000 | 64,000 | 3.00 | 15.00 | 0.30 |",
+        "| `anthropic/claude-haiku-4-5` | Tier 1 | 200,000 | 64,000 | 1.00 | 5.00 | 0.10 |"
+      ],
+      "notes": [
+        "`anthropic/claude-fable-5`, `anthropic/claude-fable-5-1`, and `anthropic/claude-fable-5-2` are not available to organizations with zero data retention enabled.",
+        "`anthropic/claude-opus-4-5` and `anthropic/claude-sonnet-4-5` are deprecated. They sunset on January 22, 2027, and are not available from that date. If you call one of these models, change to a different model before that date."
+      ]
+    },
+    "OpenAI": {
+      "table": [
+        "| Model | Usage tier | Context window | Max output | Input (\\$/1M) | Output (\\$/1M) | Cache read (\\$/1M) |",
+        "| - | :-: | -: | -: | -: | -: | -: |",
+        "| `openai/gpt-6.3-astra` | Tier 1 | 1,000,000 | 128,000 | 8.00 (≤272k) 16.00 (>272k) | 40.00 (≤272k) 60.00 (>272k) | 0.40 (≤272k) 0.80 (>272k) |",
+        "| `openai/gpt-6.2-astra` | Tier 1 | 1,000,000 | 128,000 | 8.00 (≤272k) 16.00 (>272k) | 40.00 (≤272k) 60.00 (>272k) | 0.40 (≤272k) 0.80 (>272k) |",
+        "| `openai/gpt-6.2-sol` | Tier 1 | 1,000,000 | 128,000 | 2.00 (≤272k) 4.00 (>272k) | 10.00 (≤272k) 15.00 (>272k) | 0.10 (≤272k) 0.20 (>272k) |",
+        "| `openai/gpt-6.1-sol` | Tier 1 | 1,050,000 | 128,000 | 2.00 (≤272k) 4.00 (>272k) | 10.00 (≤272k) 15.00 (>272k) | 0.10 (≤272k) 0.20 (>272k) |",
+        "| `openai/gpt-6.1-terra` | Tier 1 | 1,050,000 | 128,000 | 1.00 (≤272k) 2.00 (>272k) | 5.00 (≤272k) 7.50 (>272k) | 0.05 (≤272k) 0.10 (>272k) |",
+        "| `openai/gpt-6-astra` | Tier 1 | 1,050,000 | 128,000 | 10.00 (≤272k) 20.00 (>272k) | 50.00 (≤272k) 75.00 (>272k) | 1.00 (≤272k) 2.00 (>272k) |",
+        "| `openai/gpt-6-sol` | Tier 1 | 1,050,000 | 128,000 | 2.00 (≤272k) 4.00 (>272k) | 10.00 (≤272k) 15.00 (>272k) | 0.20 (≤272k) 0.40 (>272k) |",
+        "| `openai/gpt-6-luna` | Tier 1 | 1,050,000 | 128,000 | 0.10 (≤272k) 0.20 (>272k) | 0.50 (≤272k) 0.75 (>272k) | 0.01 (≤272k) 0.02 (>272k) |",
+        "| `openai/gpt-5.6-sol` | Tier 1 | 1,050,000 | 128,000 | 5.00 (≤272k) 10.00 (>272k) | 30.00 (≤272k) 45.00 (>272k) | 0.50 (≤272k) 1.00 (>272k) |",
+        "| `openai/gpt-5.6-terra` | Tier 1 | 1,050,000 | 128,000 | 2.00 (≤272k) 4.00 (>272k) | 12.00 (≤272k) 18.00 (>272k) | 0.20 (≤272k) 0.40 (>272k) |",
+        "| `openai/gpt-5.6-luna` | Tier 1 | 400,000 | 128,000 | 0.20 (≤272k) 0.40 (>272k) | 1.20 (≤272k) 1.80 (>272k) | 0.02 (≤272k) 0.04 (>272k) |",
+        "| `openai/gpt-5.5` | Tier 1 | 400,000 | 128,000 | 5.00 (≤272k) 10.00 (>272k) | 30.00 (≤272k) 45.00 (>272k) | 0.50 (≤272k) 1.00 (>272k) |",
+        "| `openai/gpt-5.4` | Tier 1 | 400,000 | 128,000 | 2.50 (≤272k) 5.00 (>272k) | 15.00 (≤272k) 22.50 (>272k) | 0.25 (≤272k) 0.50 (>272k) |",
+        "| `openai/gpt-5.4-mini` | Tier 1 | 400,000 | 128,000 | 0.75 | 4.50 | 0.075 |",
+        "| `openai/gpt-5.4-nano` | Tier 1 | 400,000 | 128,000 | 0.20 | 1.25 | 0.02 |",
+        "| `openai/gpt-5.3-codex` | Tier 1 | 400,000 | 128,000 | 3.50 | 28.00 | 0.35 |",
+        "| `openai/gpt-5.2` | Tier 1 | 400,000 | 128,000 | 1.75 | 14.00 | 0.175 |",
+        "| `openai/gpt-5.1` | Tier 1 | 400,000 | 128,000 | 1.25 | 10.00 | 0.125 |"
+      ],
+      "notes": [
+        "`openai/gpt-6.3-astra` and `openai/gpt-6.2-astra` are not available to organizations with zero data retention enabled."
+      ]
+    },
+    "Google": {
+      "table": [
+        "| Model | Usage tier | Context window | Max output | Input (\\$/1M) | Output (\\$/1M) | Cache read (\\$/1M) |",
+        "| - | :-: | -: | -: | -: | -: | -: |",
+        "| `google/gemini-4-carbon` | Tier 1 | 1,048,576 | 65,536 | 4.00 | 20.00 | 0.20 |",
+        "| `google/gemini-4-neon` | Tier 1 | 1,048,576 | 65,536 | 3.00 | 15.00 | 0.15 |",
+        "| `google/gemini-helium` | Tier 1 | 1,048,576 | 65,536 | 1.50 | 7.50 | 0.075 |",
+        "| `google/gemini-4-hydrogen` | Tier 1 | 1,048,576 | 65,536 | 1.50 | 7.50 | 0.075 |",
+        "| `google/gemini-3.8-flash` | Tier 0 | 1,048,576 | 65,536 | 0.75 | 3.75 | 0.075 |",
+        "| `google/gemini-3.7-flash` | Tier 0 | 1,048,576 | 65,536 | 0.75 | 3.75 | 0.075 |",
+        "| `google/gemini-3.6-flash` | Tier 0 | 1,048,576 | 65,536 | 1.50 | 7.50 | 0.15 |",
+        "| `google/gemini-3.5-flash` | Tier 0 | 1,000,000 | 65,536 | 1.50 | 9.00 | 0.15 |",
+        "| `google/gemini-3.5-flash-lite` | Tier 0 | 1,048,576 | 65,536 | 0.30 | 2.50 | 0.03 |"
+      ],
+      "notes": [
+        "The `google/gemini-3.8-flash` and `google/gemini-3.7-flash` rates apply through December 31, 2026."
+      ]
+    },
+    "xAI": {
+      "table": [
+        "| Model | Usage tier | Context window | Max output | Input (\\$/1M) | Output (\\$/1M) | Cache read (\\$/1M) |",
+        "| - | :-: | -: | -: | -: | -: | -: |",
+        "| `xai/grok-4.7` | Tier 0 | 500,000 | 500,000 | 2.00 (\\<200k) 4.00 (≥200k) | 6.00 (\\<200k) 12.00 (≥200k) | 0.50 (\\<200k) 1.00 (≥200k) |",
+        "| `xai/grok-4.6` | Tier 0 | 500,000 | 500,000 | 2.00 (\\<200k) 4.00 (≥200k) | 6.00 (\\<200k) 12.00 (≥200k) | 0.50 (\\<200k) 1.00 (≥200k) |",
+        "| `xai/grok-4.5` | Tier 0 | 500,000 | 65,536 | 2.00 (\\<200k) 4.00 (≥200k) | 6.00 (\\<200k) 12.00 (≥200k) | 0.30 (\\<200k) 0.60 (≥200k) |"
+      ],
+      "notes": [
+        "xAI sets no separate output limit for `xai/grok-4.7` and `xai/grok-4.6`, so max output equals the context window."
+      ]
+    },
+    "Z.AI": {
+      "table": [
+        "| Model | Usage tier | Context window | Max output | Input (\\$/1M) | Output (\\$/1M) | Cache read (\\$/1M) |",
+        "| - | :-: | -: | -: | -: | -: | -: |",
+        "| `perplexity/glm-5.3` | Tier 0 | 1,000,000 | 131,072 | 1.40 | 4.40 | 0.26 |",
+        "| `perplexity/glm-5.3-flash` | Tier 0 | 1,000,000 | 131,072 | 0.15 | 0.50 | 0.03 |"
+      ],
+      "notes": [
+        "[Token limits](https://docs.perplexity.ai/docs/admin/rate-limits-usage-tiers.md#orchestrator-api-rate-limits) apply to `perplexity/glm-5.3-flash`."
+      ]
+    },
+    "DeepSeek": {
+      "table": [
+        "| Model | Usage tier | Context window | Max output | Input (\\$/1M) | Output (\\$/1M) | Cache read (\\$/1M) |",
+        "| - | :-: | -: | -: | -: | -: | -: |",
+        "| `perplexity/deepseek-v4.1-flash` | Tier 0 | 262,144 | 65,536 | 0.30 | 1.20 | 0.006 |",
+        "| `perplexity/deepseek-v4.1-flash-1214` | Tier 0 | 262,144 | 65,536 | 0.30 | 1.20 | 0.006 |",
+        "| `perplexity/deepseek-v4-pro-0813` | Tier 0 | 1,048,576 | 131,072 | 1.32 | 3.96 | 0.044 |"
+      ],
+      "notes": [
+        "[Token limits](https://docs.perplexity.ai/docs/admin/rate-limits-usage-tiers.md#orchestrator-api-rate-limits) apply to `perplexity/deepseek-v4.1-flash`.",
+        "`perplexity/deepseek-v4.1-flash-1214` serves the DeepSeek V4.1 Flash checkpoint that DeepSeek released on December 14, 2026. `perplexity/deepseek-v4.1-flash` stays on the earlier checkpoint.",
+        "`perplexity/deepseek-v4-pro-0813` does not support structured output. A request to this model returns HTTP 400 if it sets `response_format` to `json_schema` or `json_object` on `/chat/completions`, `text.format` to `json_schema` on `/responses`, or `output_config.format` on `/messages`. For structured output, use a different model. The [FAQ](https://docs.perplexity.ai/docs/orchestrator/faq.md#errors) gives the error message."
+      ]
+    },
+    "Moonshot AI": {
+      "table": [
+        "| Model | Usage tier | Context window | Max output | Input (\\$/1M) | Output (\\$/1M) | Cache read (\\$/1M) |",
+        "| - | :-: | -: | -: | -: | -: | -: |",
+        "| `perplexity/kimi-k3` | Tier 0 | 1,048,576 | 131,072 | 3.00 | 15.00 | 0.30 |"
+      ],
+      "notes": []
+    },
+    "Amazon": {
+      "table": [
+        "| Model | Usage tier | Context window | Max output | Input (\\$/1M) | Output (\\$/1M) | Cache read (\\$/1M) |",
+        "| - | :-: | -: | -: | -: | -: | -: |",
+        "| `amazon/ergo-1.0` | Tier 0 | 1,000,000 | 131,072 | 1.00 | 3.00 | 0.03 |"
+      ],
+      "notes": [
+        "`amazon/ergo-1.0` does not currently support AI content watermarking. See [AI Content Marking & Detection](https://www.perplexity.ai/hub/legal/ai-content-marking-detection)."
+      ]
+    },
+    "Perplexity": {
+      "table": [
+        "| Model | Usage tier | Context window | Max output | Input (\\$/1M) | Output (\\$/1M) | Cache read (\\$/1M) |",
+        "| - | :-: | -: | -: | -: | -: | -: |",
+        "| `perplexity/hydra-1-flash` | Tier 0 | 1,048,576 | 32,768 | 0.15 | 0.50 | 0.03 |"
+      ],
+      "notes": [
+        "In our tests, `perplexity/hydra-1-flash` did not follow a JSON schema on the Orchestrator API. A request that set `response_format` to `json_schema` on `/chat/completions`, `text.format` to `json_schema` on `/responses`, or `output_config.format` on `/messages` returned HTTP 200 with text that did not match the schema. With `response_format` set to `json_object`, a prompt that did not ask for JSON returned prose. A prompt that asked for JSON returned JSON, in most requests inside a Markdown code fence. Validate the output in your code. On the Agent API, the model returned JSON that matched the schema when the prompt listed every schema key. See [Structured Outputs](https://docs.perplexity.ai/docs/agent-api/output-control.md#structured-outputs)."
+      ]
+    }
+  },
+  "excluded_non_text_models": [
+    "openai/gpt-image-2.6-sunburst",
+    "openai/gpt-image-2.6-flare",
+    "openai/gpt-image-2.5-sunburst",
+    "openai/gpt-image-2.5-flare",
+    "openai/gpt-image-2",
+    "google/nano-banana-3",
+    "google/nano-banana-2.1",
+    "bytedance/seedream-5",
+    "bytedance/seedance-2-5"
+  ]
+}

@@ -1,0 +1,9 @@
+{
+  "endpoint": "/docs/orchestrator/models.md",
+  "method": "GET",
+  "http_status": 200,
+  "capture_date": "2026-12-20",
+  "content_type": "text/markdown; charset=utf-8",
+  "scrubbed": "nothing: public documentation page, no account-specific values",
+  "note": "Excerpt, not the whole page: the text-model table of each vendor tab and the prose notes of each tab, verbatim without the quote prefix; the Image Models and Video Models tables are excluded and only their model ids are kept under excluded_non_text_models. Written by tests/capture_orchestrator.py (extract_model_page in tests/orchestrator_page.py), never by hand."
+}

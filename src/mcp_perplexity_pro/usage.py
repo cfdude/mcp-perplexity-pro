@@ -178,9 +178,10 @@ def _clean_tool_calls(value: object, problems: list[str]) -> dict[str, ToolCallU
     return cleaned
 
 
-def computed_usage(cost_nano_usd: int, **facts: object) -> Usage:
+def computed_usage(cost_nano_usd: int, *, price_table: str | None = None, **facts: object) -> Usage:
     """A ``Usage`` whose cost the server derived from the documented prices (source
-    ``computed``, stamped with ``PRICES_AS_OF``). Never raises.
+    ``computed``, stamped with ``price_table``, the date of the price table used, default
+    ``PRICES_AS_OF``; the Orchestrator passes its own ``ORCHESTRATOR_PRICES_AS_OF``). Never raises.
 
     ``facts`` are other ``Usage`` fields (token counts, ``*_cost_nano``, ``tool_calls``, ``raw``,
     ``currency``); a malformed or unknown one becomes unknown and one warning is logged. A cost
@@ -212,10 +213,11 @@ def computed_usage(cost_nano_usd: int, **facts: object) -> Usage:
         if problems:
             logger.warning("computed_usage: unusable facts ignored: %s", ", ".join(problems))
         cost = _cost_int(cost_nano_usd)
-        if cost is None:
-            logger.warning("computed_usage: unusable cost ignored")
+        stamp = PRICES_AS_OF if price_table is None else price_table
+        if cost is None or not isinstance(stamp, str) or not stamp:
+            logger.warning("computed_usage: unusable cost or price table ignored")
             return Usage(**kept)
-        return Usage(cost_nano_usd=cost, cost_source="computed", price_table=PRICES_AS_OF, **kept)
+        return Usage(cost_nano_usd=cost, cost_source="computed", price_table=stamp, **kept)
     except Exception:  # total by contract
         logger.warning("computed_usage: facts could not be read", exc_info=True)
         return Usage()
@@ -228,6 +230,7 @@ _INPUT_DETAILS = {
     "cached_tokens": "cached_tokens",
 }
 _OUTPUT_DETAILS = {"reasoning_tokens": "reasoning_tokens"}
+_OMITTED = object()  # a key the response does not carry, as against one it carries as null
 _COST_KEYS = {
     "input_cost": "input_cost_nano",
     "output_cost": "output_cost_nano",
@@ -427,6 +430,70 @@ def usage_from_embeddings_response(usage: object) -> Usage:
         return Usage()
 
 
+def _parse_orchestrator(usage: Mapping) -> Usage:
+    """The Chat Completions ``usage`` object of the Orchestrator API (usage-recording
+    "Orchestrator usage parsing"). ``prompt_tokens`` and ``completion_tokens`` already contain the
+    cache and reasoning buckets, so nothing is netted. A cache figure the response omits is 0; one
+    that is present but unreadable (not a count, null, or inside a malformed ``details`` object) is
+    unknown alone, never 0. An omitted reasoning figure is unknown (it was never promised)."""
+    problems: list[str] = []
+    figures: dict[str, object] = {}
+    for key, target in (
+        ("prompt_tokens", "input_tokens"),
+        ("completion_tokens", "output_tokens"),
+        ("total_tokens", "total_tokens"),
+    ):
+        figures.update(_read_figures(usage, {key: target}, to_tokens, "usage", problems))
+    cache = {"cached_tokens": "cache_read_tokens", "cache_write_tokens": "cache_creation_tokens"}
+    details = usage.get("prompt_tokens_details", _OMITTED)
+    if details is _OMITTED:
+        figures.update(dict.fromkeys(cache.values(), 0))
+    elif not isinstance(details, Mapping):
+        problems.append("prompt_tokens_details")
+        figures.update(dict.fromkeys(cache.values()))
+    else:
+        for key, target in cache.items():
+            if key not in details:
+                figures[target] = 0
+                continue
+            figures[target] = to_tokens(details[key])
+            if figures[target] is None:
+                problems.append(f"prompt_tokens_details.{key}")
+    figures.update(
+        _read_figures(
+            usage.get("completion_tokens_details"),
+            _OUTPUT_DETAILS,
+            to_tokens,
+            "completion_tokens_details",
+            problems,
+        )
+    )
+    if problems:
+        logger.warning(
+            "orchestrator usage: unusable figures treated as unknown: %s", "; ".join(problems)
+        )
+    return Usage(raw=dict(usage), **figures)
+
+
+def usage_from_orchestrator_response(usage: object) -> Usage:
+    """Parse the ``usage`` object of an Orchestrator Chat Completions response. Never raises.
+
+    The response carries no cost, so the result has cost source ``none``; the costed helper
+    prices it from the tokens (``orchestrator.orchestrator_usage``). ``None`` or a non-mapping is
+    ``Usage()``. The recorder runs this itself for ``api="orchestrator"`` given a raw mapping.
+    """
+    if usage is None:
+        return Usage()
+    try:
+        if not isinstance(usage, Mapping):
+            logger.warning("orchestrator usage: not a mapping (%s)", type(usage).__name__)
+            return Usage()
+        return _parse_orchestrator(usage)
+    except Exception:  # total by contract
+        logger.warning("orchestrator usage: could not be parsed", exc_info=True)
+        return Usage()
+
+
 def agent_response_status(response: object) -> str | None:
     """What a caller does with a decoded Agent API response body. Never raises.
 
@@ -455,7 +522,7 @@ def agent_response_status(response: object) -> str | None:
 
 # --- The recorder (design D6, D7, D8) ---------------------------------------------------------
 
-API_FAMILIES = ("agent", "search", "embeddings", "decisions")
+API_FAMILIES = ("agent", "search", "embeddings", "decisions", "orchestrator")
 VALID_STATUSES = frozenset({"ok", *ALL_CATEGORIES})
 MAX_USAGE_JSON = 16384  # bytes; 32 times the recorded 501-byte Agent usage object
 MAX_TEXT = 512  # characters kept of an identity string (ids, model names): far above any real one
@@ -466,6 +533,7 @@ MAX_TEXT = 512  # characters kept of an identity string (ids, model names): far 
 _PARSERS: dict[str, Callable[[Mapping], Usage]] = {
     "agent": lambda usage: usage_from_agent_response(usage),
     "embeddings": lambda usage: usage_from_embeddings_response(usage),
+    "orchestrator": lambda usage: usage_from_orchestrator_response(usage),
 }
 
 
