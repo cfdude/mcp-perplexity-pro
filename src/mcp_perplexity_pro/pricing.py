@@ -256,3 +256,60 @@ ORCHESTRATOR_PRICES: dict[str, OrchestratorPrice] = {
     "amazon/ergo-1.0": OrchestratorPrice(0, 1_000, 3_000, 30, 1_250, None),
     "perplexity/hydra-1-flash": OrchestratorPrice(0, 150, 500, 30, None, None),
 }
+
+
+_MAX_COUNT = 10**12  # a trillion tokens in one call is far above any context window
+
+
+def _token_count(value: object) -> int | None:
+    if isinstance(value, bool) or not isinstance(value, int) or not 0 <= value <= _MAX_COUNT:
+        return None
+    return value
+
+
+def orchestrator_cost_nano(
+    model: object,
+    prompt_tokens: object,
+    completion_tokens: object,
+    cache_read_tokens: object = 0,
+    cache_write_tokens: object = 0,
+) -> int | None:
+    """One Orchestrator call's cost in exact nano-USD from the SERVED model's row, or ``None``
+    (unknown, never a guess and never a default rate). Never raises.
+
+    Fresh input (``prompt_tokens`` minus the cache counts) is charged at the input rate, cache
+    reads and writes at theirs, and every completion token (reasoning included) at the output
+    rate. A call in the row's long-context range uses the long-context rates throughout. Cache
+    counts default to 0 (a response that omits them); a ``None`` or malformed one is unreadable
+    and the cost is unknown. Also unknown: no row, an invalid count, cache counts above the prompt,
+    a positive cache count without a rate, and a cache write inside the long-context range (the
+    page gives no such rate).
+    """
+    try:
+        row = ORCHESTRATOR_PRICES.get(model) if isinstance(model, str) else None
+        counts = [
+            _token_count(v)
+            for v in (prompt_tokens, completion_tokens, cache_read_tokens, cache_write_tokens)
+        ]
+        if row is None or None in counts:
+            return None
+        prompt, completion, read, write = counts
+        if read + write > prompt:
+            return None
+        rates = (row.input, row.output, row.cache_read)
+        long = row.long_context
+        if long is not None and long.applies(prompt):
+            if write > 0:
+                return None
+            rates = (long.input, long.output, long.cache_read)
+        rate_in, rate_out, rate_read = rates
+        if write > 0 and row.cache_write is None:
+            return None
+        return (
+            (prompt - read - write) * rate_in
+            + read * rate_read
+            + (write * (row.cache_write or 0))
+            + completion * rate_out
+        )
+    except Exception:  # total by contract
+        return None
