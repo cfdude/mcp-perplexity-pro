@@ -35,7 +35,7 @@
 
 ## 5. Live acceptance
 
-- [ ] 5.1 Live acceptance in `openspec/changes/orchestrator-api/acceptance/` (spend under $0.10, key read in-process only, never printed): one direct call, one auto call with a custom routing object through `run_complete`, a repeated long prompt for cache write then read, and a 402 above the account tier; show the recorded events (family, served model, preset, tokens, computed cost) and re-run the live pricing test; optionally one call just above 272k tokens on `openai/gpt-6-luna` (about $0.06) to confirm the long-context rule is accepted by the API; compare the recorded cost sum with the Console Billing page for the window and write the difference down; verify `perplexity_usage` (offline, own data directory) groups the events under `orchestrator`
+- [x] 5.1 Live acceptance in `openspec/changes/orchestrator-api/acceptance/` (spend under $0.10, key read in-process only, never printed): one direct call, one auto call with a custom routing object through `run_complete`, a repeated long prompt for cache write then read, and a 402 above the account tier; show the recorded events (family, served model, preset, tokens, computed cost) and re-run the live pricing test; optionally one call just above 272k tokens on `openai/gpt-6-luna` (about $0.06) to confirm the long-context rule is accepted by the API; compare the recorded cost sum with the Console Billing page for the window and write the difference down; verify `perplexity_usage` (offline, own data directory) groups the events under `orchestrator`
 
 ## 6. Gate procedure (required, per the pm conductor)
 

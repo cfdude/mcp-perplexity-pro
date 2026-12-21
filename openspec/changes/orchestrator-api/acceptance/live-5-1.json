@@ -1,0 +1,251 @@
+{
+  "a_direct": {
+    "status": "ok",
+    "model": "openai/gpt-6-luna",
+    "finish": "stop",
+    "usage": {
+      "completion_tokens": 5,
+      "completion_tokens_details": {
+        "accepted_prediction_tokens": 0,
+        "audio_tokens": 0,
+        "reasoning_tokens": 0,
+        "rejected_prediction_tokens": 0
+      },
+      "prompt_tokens": 13,
+      "prompt_tokens_details": {
+        "audio_tokens": 0,
+        "cache_write_tokens": 0,
+        "cached_tokens": 0
+      },
+      "total_tokens": 18
+    },
+    "cost_usd": "0.0000038",
+    "cost_source": "computed",
+    "autoroute": {
+      "outcome": null,
+      "route": null,
+      "confidence": null,
+      "effort": null
+    },
+    "latency_ms": 544
+  },
+  "b_auto_custom_routing": {
+    "status": "ok",
+    "model": "openai/gpt-6-luna",
+    "finish": "stop",
+    "usage": {
+      "completion_tokens": 5,
+      "completion_tokens_details": {
+        "accepted_prediction_tokens": 0,
+        "audio_tokens": 0,
+        "reasoning_tokens": 0,
+        "rejected_prediction_tokens": 0
+      },
+      "prompt_tokens": 12,
+      "prompt_tokens_details": {
+        "audio_tokens": 0,
+        "cache_write_tokens": 0,
+        "cached_tokens": 0
+      },
+      "total_tokens": 17
+    },
+    "cost_usd": "0.0000037",
+    "cost_source": "computed",
+    "autoroute": {
+      "outcome": "routed",
+      "route": "none",
+      "confidence": 0.99,
+      "effort": null
+    },
+    "latency_ms": 483
+  },
+  "c1_cache_first": {
+    "status": "ok",
+    "model": "openai/gpt-6-luna",
+    "finish": "stop",
+    "usage": {
+      "completion_tokens": 5,
+      "completion_tokens_details": {
+        "accepted_prediction_tokens": 0,
+        "audio_tokens": 0,
+        "reasoning_tokens": 0,
+        "rejected_prediction_tokens": 0
+      },
+      "prompt_tokens": 7038,
+      "prompt_tokens_details": {
+        "audio_tokens": 0,
+        "cache_write_tokens": 7035,
+        "cached_tokens": 0
+      },
+      "total_tokens": 7043
+    },
+    "cost_usd": "0.000882175",
+    "cost_source": "computed",
+    "autoroute": {
+      "outcome": null,
+      "route": null,
+      "confidence": null,
+      "effort": null
+    },
+    "latency_ms": 462
+  },
+  "c2_cache_repeat": {
+    "status": "ok",
+    "model": "openai/gpt-6-luna",
+    "finish": "stop",
+    "usage": {
+      "completion_tokens": 20,
+      "completion_tokens_details": {
+        "accepted_prediction_tokens": 0,
+        "audio_tokens": 0,
+        "reasoning_tokens": 13,
+        "rejected_prediction_tokens": 0
+      },
+      "prompt_tokens": 7038,
+      "prompt_tokens_details": {
+        "audio_tokens": 0,
+        "cache_write_tokens": 0,
+        "cached_tokens": 7035
+      },
+      "total_tokens": 7058
+    },
+    "cost_usd": "0.00008065",
+    "cost_source": "computed",
+    "autoroute": {
+      "outcome": null,
+      "route": null,
+      "confidence": null,
+      "effort": null
+    },
+    "latency_ms": 523
+  },
+  "d_tier_402": {
+    "error": "[forbidden] The model 'anthropic/claude-opus-5-5' requires usage tier 2 or higher, and your organization is on tier 1. Usage tiers increase automatically with your total credit purchases. See https://docs.perplexity.ai/docs/admin/rate-limits-usage-tiers. (type: invalid_request_error)"
+  },
+  "e_long_context": {
+    "status": "ok",
+    "model": "openai/gpt-6-luna",
+    "finish": "stop",
+    "usage": {
+      "completion_tokens": 5,
+      "completion_tokens_details": {
+        "accepted_prediction_tokens": 0,
+        "audio_tokens": 0,
+        "reasoning_tokens": 0,
+        "rejected_prediction_tokens": 0
+      },
+      "prompt_tokens": 300040,
+      "prompt_tokens_details": {
+        "audio_tokens": 0,
+        "cache_write_tokens": 300037,
+        "cached_tokens": 0
+      },
+      "total_tokens": 300045
+    },
+    "cost_usd": null,
+    "cost_source": "none",
+    "autoroute": {
+      "outcome": null,
+      "route": null,
+      "confidence": null,
+      "effort": null
+    },
+    "latency_ms": 4086
+  },
+  "events": [
+    {
+      "tool": "acceptance_orchestrator",
+      "api": "orchestrator",
+      "model": "openai/gpt-6-luna",
+      "preset": "openai/gpt-6-luna",
+      "status": "ok",
+      "input_tokens": 13,
+      "output_tokens": 5,
+      "cache_read_tokens": 0,
+      "cache_creation_tokens": 0,
+      "cost_nano_usd": 3800,
+      "cost_source": "computed",
+      "price_table": "2026-12-20"
+    },
+    {
+      "tool": "acceptance_orchestrator",
+      "api": "orchestrator",
+      "model": "openai/gpt-6-luna",
+      "preset": "perplexity/auto",
+      "status": "ok",
+      "input_tokens": 12,
+      "output_tokens": 5,
+      "cache_read_tokens": 0,
+      "cache_creation_tokens": 0,
+      "cost_nano_usd": 3700,
+      "cost_source": "computed",
+      "price_table": "2026-12-20"
+    },
+    {
+      "tool": "acceptance_orchestrator",
+      "api": "orchestrator",
+      "model": "openai/gpt-6-luna",
+      "preset": "openai/gpt-6-luna",
+      "status": "ok",
+      "input_tokens": 7038,
+      "output_tokens": 5,
+      "cache_read_tokens": 0,
+      "cache_creation_tokens": 7035,
+      "cost_nano_usd": 882175,
+      "cost_source": "computed",
+      "price_table": "2026-12-20"
+    },
+    {
+      "tool": "acceptance_orchestrator",
+      "api": "orchestrator",
+      "model": "openai/gpt-6-luna",
+      "preset": "openai/gpt-6-luna",
+      "status": "ok",
+      "input_tokens": 7038,
+      "output_tokens": 20,
+      "cache_read_tokens": 7035,
+      "cache_creation_tokens": 0,
+      "cost_nano_usd": 80650,
+      "cost_source": "computed",
+      "price_table": "2026-12-20"
+    },
+    {
+      "tool": "acceptance_orchestrator",
+      "api": "orchestrator",
+      "model": null,
+      "preset": "anthropic/claude-opus-5-5",
+      "status": "forbidden",
+      "input_tokens": null,
+      "output_tokens": null,
+      "cache_read_tokens": null,
+      "cache_creation_tokens": null,
+      "cost_nano_usd": 0,
+      "cost_source": "none",
+      "price_table": null
+    },
+    {
+      "tool": "acceptance_orchestrator",
+      "api": "orchestrator",
+      "model": "openai/gpt-6-luna",
+      "preset": "openai/gpt-6-luna",
+      "status": "ok",
+      "input_tokens": 300040,
+      "output_tokens": 5,
+      "cache_read_tokens": 0,
+      "cache_creation_tokens": 300037,
+      "cost_nano_usd": 0,
+      "cost_source": "none",
+      "price_table": null
+    }
+  ],
+  "sum_cost_nano": 970325,
+  "tier_report": {
+    "tier_min": 1,
+    "tier_max": 1,
+    "callable": 48,
+    "unknown": [
+      "openai/gpt-5"
+    ]
+  },
+  "data_dir": "/var/folders/8w/3vbj24t97f35t564vq7d21th0000gn/T/[redacted]"
+}
