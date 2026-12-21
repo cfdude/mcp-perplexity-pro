@@ -1653,7 +1653,9 @@ costed upstream call, stored by the server itself) and never writes. The four Ag
 their calls (`perplexity_ask`, `perplexity_chat` send and `perplexity_research`, whose background
 runs are recorded when a `perplexity_jobs` call sees them finish), and so do `perplexity_search`,
 `perplexity_decide` and `perplexity_embed`; the totals are zero on a fresh install and until one of
-them runs.
+them runs. A fifth family, `orchestrator`, is accepted by the recorder (`group_by` `api` reports it
+like the others); no tool makes those calls yet, so it holds no events until an in-process caller
+records some.
 
 | Argument | Type | Default | Meaning |
 |---|---|---|---|

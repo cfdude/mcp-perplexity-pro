@@ -15,7 +15,7 @@
 ## 2. Usage parser and recorder family
 
 - [x] 2.1 RED then GREEN: `usage_from_orchestrator_response(usage)` in `usage.py` (field map in `usage-recording` "Orchestrator usage parsing"; total; cost source `none`), registered in `_PARSERS` under `orchestrator`, and `"orchestrator"` added to `API_FAMILIES`; verify with the cache-write, cache-read and malformed-details scenarios against the recorded fixtures and `uv run pytest tests/test_usage_parse_orchestrator.py`
-- [ ] 2.2 Sweep the family set: `rg "API_FAMILIES|\"decisions\"" src/ tests/ README.md` and update every place that lists the four families (the "Unknown family refused" test, the README usage section, `usage_report.py` if it validates `api`); state where the rule holds and where it does not; verify the full suite passes
+- [x] 2.2 Sweep the family set: `rg "API_FAMILIES|\"decisions\"" src/ tests/ README.md` and update every place that lists the four families (the "Unknown family refused" test, the README usage section, `usage_report.py` if it validates `api`); state where the rule holds and where it does not; verify the full suite passes
 - [ ] 2.3 `orchestrator_usage(raw, served_model)` in new `src/mcp_perplexity_pro/orchestrator.py`: parse, price at the served model, build the usage with `computed_usage`; unknown cases return the parsed usage with source `none`; verify the `usage-recording` scenarios (routed call priced at the served model, unknown model, failed call)
 
 ## 3. Client

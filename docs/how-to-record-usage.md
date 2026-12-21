@@ -2,7 +2,8 @@
 
 Moved verbatim from `CLAUDE.md` on 2026-12-20; `CLAUDE.md` keeps the hard rules and points here.
 
-Every costed upstream call (Agent, Search, Embeddings, Decisions) stores one `usage_events` row
+Every costed upstream call (Agent, Search, Embeddings, Decisions; the Orchestrator family is
+accepted and parsed, its costed helper is orchestrator-api 4.4) stores one `usage_events` row
 through `usage.record_usage` (contract: `openspec/changes/archive/2026-10-09-py-usage-log/design.md`
 D6 to D8). SQLite has one writer and a write `unit_of_work` holds its lock until it commits, so the
 order matters:

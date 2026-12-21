@@ -261,3 +261,16 @@ async def test_a_hostile_project_filter_is_a_bound_value_not_sql(storage_engine)
     await add(storage_engine, project="alpha", cost=1)
     result = await report(storage_engine, project="alpha' OR '1'='1")
     assert result.totals.calls == 0
+
+
+async def test_an_orchestrator_event_is_grouped_under_its_family_with_no_report_change(
+    storage_engine,
+):
+    # orchestrator-api 2.2: the report validates no family name, so the fifth one needs no edit
+    await add(storage_engine, api="agent", cost=10)
+    await add(storage_engine, api="orchestrator", tool="routing_arm", cost=3_700, source="computed")
+    result = await report(storage_engine, group_by="api")
+    keys = {g.key: g.measures for g in result.groups}
+    assert set(keys) == {"agent", "orchestrator"}
+    assert (keys["orchestrator"].calls, keys["orchestrator"].cost_nano_usd) == (1, 3_700)
+    assert keys["orchestrator"].calls_cost_computed == 1
