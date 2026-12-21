@@ -31,7 +31,7 @@
 - [x] 4.2 RED then GREEN: `digest(body, headers)`, total, per "Response digest" (recorded auto and direct fixtures, length with null content, unreadable body, header absent is null); verify with `uv run pytest tests/test_orchestrator_digest.py`
 - [ ] 4.3 RED then GREEN: `tier_report(listing)` (pure) per "Tier-aware listing report" (tier 1 exact from the recorded listing, new model, tier 2 open-ended, auto absent, retired or lagging model, non-token `pricing.unit` entries ignored); verify it makes no network call (socket guard) and states the ZDR caveat in its output
 - [ ] 4.4 RED then GREEN: `run_complete(app, *, tool, project, body)` through `costed_call` (sixth caller; no new `record_usage(` line), event fields per "Costed call helper", the unreadable-usage and billed-no-choices cases; verify with `rg "record_usage\(" src/` showing only the existing `costed.py` and `agent.py` sites and every scenario of "Costed call helper" and "Unreadable responses are still recorded"; update the docstring of `costed.py` and the caller list in `CLAUDE.md`
-- [ ] 4.5 Tool surface unchanged: a test that the registered tool names are the same eleven and that `tests/test_tools_list_budget.py` passes with its ceilings untouched; verify `git diff main -- tests/test_tools_list_budget.py` is empty
+- [x] 4.5 Tool surface unchanged: a test that the registered tool names are the same eleven and that `tests/test_tools_list_budget.py` passes with its ceilings untouched; verify `git diff main -- tests/test_tools_list_budget.py` is empty
 
 ## 5. Live acceptance
 
