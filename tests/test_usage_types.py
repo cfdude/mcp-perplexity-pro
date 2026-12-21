@@ -78,3 +78,40 @@ def test_usage_defaults_mean_unknown():
     assert (usage.cost_nano_usd, usage.cost_source) == (0, "none")
     assert usage.input_tokens is None and usage.raw is None and usage.currency == "USD"
     assert usage.tool_calls == {}
+
+
+# --- orchestrator-api 1.4: computed_usage takes the price-table date ---------------------------
+
+
+def test_computed_usage_defaults_to_the_documented_prices_date():
+    from mcp_perplexity_pro.pricing import PRICES_AS_OF
+    from mcp_perplexity_pro.usage import computed_usage
+
+    assert computed_usage(5).price_table == PRICES_AS_OF
+    assert computed_usage(5, input_tokens=2).price_table == PRICES_AS_OF
+
+
+def test_an_orchestrator_priced_usage_is_stamped_with_its_own_table_date():
+    from mcp_perplexity_pro.pricing import (
+        ORCHESTRATOR_PRICES_AS_OF,
+        PRICES_AS_OF,
+        orchestrator_cost_nano,
+    )
+    from mcp_perplexity_pro.usage import computed_usage
+
+    nano = orchestrator_cost_nano("openai/gpt-6-luna", 12, 5)
+    usage = computed_usage(nano, price_table=ORCHESTRATOR_PRICES_AS_OF, input_tokens=12)
+    assert (usage.cost_nano_usd, usage.cost_source) == (3700, "computed")
+    assert usage.price_table == ORCHESTRATOR_PRICES_AS_OF != PRICES_AS_OF
+    assert usage.input_tokens == 12
+
+
+def test_an_unusable_price_table_date_makes_the_cost_unknown_not_misdated():
+    from mcp_perplexity_pro.usage import computed_usage
+
+    for bad in ("", None, 5, ["2026-12-20"]):
+        usage = computed_usage(5, price_table=bad) if bad is not None else computed_usage(5)
+        if bad is None:
+            assert usage.cost_source == "computed"
+        else:
+            assert (usage.cost_nano_usd, usage.cost_source) == (0, "none")

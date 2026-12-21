@@ -178,9 +178,10 @@ def _clean_tool_calls(value: object, problems: list[str]) -> dict[str, ToolCallU
     return cleaned
 
 
-def computed_usage(cost_nano_usd: int, **facts: object) -> Usage:
+def computed_usage(cost_nano_usd: int, *, price_table: str | None = None, **facts: object) -> Usage:
     """A ``Usage`` whose cost the server derived from the documented prices (source
-    ``computed``, stamped with ``PRICES_AS_OF``). Never raises.
+    ``computed``, stamped with ``price_table``, the date of the price table used, default
+    ``PRICES_AS_OF``; the Orchestrator passes its own ``ORCHESTRATOR_PRICES_AS_OF``). Never raises.
 
     ``facts`` are other ``Usage`` fields (token counts, ``*_cost_nano``, ``tool_calls``, ``raw``,
     ``currency``); a malformed or unknown one becomes unknown and one warning is logged. A cost
@@ -212,10 +213,11 @@ def computed_usage(cost_nano_usd: int, **facts: object) -> Usage:
         if problems:
             logger.warning("computed_usage: unusable facts ignored: %s", ", ".join(problems))
         cost = _cost_int(cost_nano_usd)
-        if cost is None:
-            logger.warning("computed_usage: unusable cost ignored")
+        stamp = PRICES_AS_OF if price_table is None else price_table
+        if cost is None or not isinstance(stamp, str) or not stamp:
+            logger.warning("computed_usage: unusable cost or price table ignored")
             return Usage(**kept)
-        return Usage(cost_nano_usd=cost, cost_source="computed", price_table=PRICES_AS_OF, **kept)
+        return Usage(cost_nano_usd=cost, cost_source="computed", price_table=stamp, **kept)
     except Exception:  # total by contract
         logger.warning("computed_usage: facts could not be read", exc_info=True)
         return Usage()
