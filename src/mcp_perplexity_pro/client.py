@@ -230,9 +230,10 @@ class PerplexityClient:
         ``timeout`` replaces the general timeout for this call only; ``attempts`` replaces
         ``max_attempts`` for it (the routing classifier makes one attempt, so a 429 is reported
         at once instead of being slept on until its deadline). ``on_response`` receives the 2xx
-        response (its headers) just before its body is returned, once per call;
-        ``status_categories`` maps a status to a category for this call only (the Orchestrator
-        API's 402). Both default to off, and neither changes which responses are retried.
+        response (its headers) just before its body is returned, once per call; an exception it
+        raises is logged and ignored, so a billed body is never lost. ``status_categories`` maps
+        a status to a category for this call only (the Orchestrator API's 402). Both default to
+        off, and neither changes which responses are retried.
         """
         is_read = method.upper() == "GET"
         attempts = attempts if attempts is not None else self._settings.max_attempts
@@ -271,7 +272,12 @@ class PerplexityClient:
                             status=response.status_code,
                         ) from None
                     if on_response is not None:
-                        on_response(response)
+                        try:
+                            on_response(response)
+                        except Exception:  # a hook must never lose a billed response
+                            logger.warning(
+                                "on_response hook for %s raised; ignored", path, exc_info=True
+                            )
                     return body
                 error = error_from_response(
                     response.status_code,

@@ -119,3 +119,13 @@ def test_error_from_response_without_an_override_is_unchanged():
     assert error_from_response(402, "{}").category == "unexpected_response"
     assert error_from_response(402, "{}", categories=None).category == "unexpected_response"
     assert error_from_response(402, "{}", categories={402: "forbidden"}).category == "forbidden"
+
+
+async def test_a_raising_on_response_hook_does_not_lose_the_response(build, caplog):
+    def boom(response):
+        raise RuntimeError("hook bug")
+
+    script = Script(httpx2.Response(200, json={"ok": 1}))
+    body = await build(script).request_json("POST", "/p", json={}, on_response=boom)
+    assert body == {"ok": 1} and len(script.requests) == 1
+    assert "on_response hook" in caplog.text
