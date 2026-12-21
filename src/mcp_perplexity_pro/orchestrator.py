@@ -1,0 +1,152 @@
+"""The Orchestrator API's request, response digest, tier report and costed helper.
+
+``POST /orchestrator/v1/chat/completions`` is reached by no MCP tool (orchestrator-api design D9):
+this module is the contract an in-process caller, such as routing-v2's harness, builds on. It is
+built up task by task; each part is total or raises ``PerplexityError`` (``invalid_request`` for a
+local refusal, nothing sent).
+"""
+
+from __future__ import annotations
+
+import copy
+import json
+import re
+from collections.abc import Mapping
+from typing import Any
+
+from mcp_perplexity_pro.errors import PerplexityError
+
+AUTO_MODEL = "perplexity/auto"
+
+# routing-and-reliability limits (orchestrator-client "Local request validation")
+MAX_ROUTES = 5
+MAX_ROUTE_NAME = 64
+MAX_DESCRIPTION_BYTES = 1000
+MAX_ROUTING_BYTES = 16384
+RESERVED_ROUTE = "none"  # what the autoroute-route header says when no route matched
+_ROUTE_NAME = re.compile(r"[A-Za-z0-9_.\-]{1,64}", re.ASCII)
+_ROUTING_KEYS = frozenset({"default_model", "routes", "reasoning_effort"})
+_ROUTE_KEYS = frozenset({"name", "description", "model"})
+
+
+def _refuse(field: str, rule: str) -> PerplexityError:
+    """The refusal names the field and the rule, never a value (a prompt may be in the request)."""
+    return PerplexityError("invalid_request", f"{field}: {rule}")
+
+
+def _is_text(value: object) -> bool:
+    return isinstance(value, str) and value != "" and value.strip() != ""
+
+
+def _check_messages(messages: object) -> None:
+    if not isinstance(messages, list) or not messages:
+        raise _refuse("messages", "must be a non-empty list of messages")
+    for index, message in enumerate(messages):
+        where = f"messages[{index}]"
+        if not isinstance(message, Mapping):
+            raise _refuse(where, "must be an object with a role and content")
+        if not _is_text(message.get("role")):
+            raise _refuse(f"{where}.role", "must be non-empty text")
+        if message.get("content") is None:
+            raise _refuse(f"{where}.content", "is required")
+
+
+def _check_route(route: object, index: int, seen: set[str]) -> None:
+    where = f"routing.routes[{index}]"
+    if not isinstance(route, Mapping):
+        raise _refuse(where, "must be an object with a name, description and model")
+    if set(route) - _ROUTE_KEYS:
+        raise _refuse(where, "has an unknown key (allowed: name, description, model)")
+    name = route.get("name")
+    if not isinstance(name, str) or not _ROUTE_NAME.fullmatch(name):
+        raise _refuse(
+            f"{where}.name", "must be 1 to 64 characters of letters, digits, '_', '-' or '.'"
+        )
+    if name == RESERVED_ROUTE:
+        raise _refuse(f"{where}.name", f"must not be {RESERVED_ROUTE!r}")
+    if name in seen:
+        raise _refuse(f"{where}.name", "repeats an earlier route")
+    seen.add(name)
+    description = route.get("description")
+    if not isinstance(description, str) or description == "":
+        raise _refuse(f"{where}.description", "must be non-empty text")
+    if len(description.encode("utf-8")) > MAX_DESCRIPTION_BYTES:
+        raise _refuse(
+            f"{where}.description", f"must be at most {MAX_DESCRIPTION_BYTES} UTF-8 bytes"
+        )
+    model = route.get("model")
+    if not _is_text(model) or model == AUTO_MODEL:
+        raise _refuse(f"{where}.model", f"must be a model id other than {AUTO_MODEL}")
+
+
+def _check_routing(routing: object, model: object, reasoning_effort: object) -> None:
+    if model != AUTO_MODEL:
+        raise _refuse("routing", f"needs model {AUTO_MODEL}")
+    if not isinstance(routing, Mapping):
+        raise _refuse("routing", "must be an object")
+    if set(routing) - _ROUTING_KEYS:
+        raise _refuse(
+            "routing", "has an unknown key (allowed: default_model, routes, reasoning_effort)"
+        )
+    default = routing.get("default_model")
+    if not _is_text(default) or default == AUTO_MODEL:
+        raise _refuse("routing.default_model", f"must be a model id other than {AUTO_MODEL}")
+    routes = routing.get("routes")
+    if not isinstance(routes, list) or not 1 <= len(routes) <= MAX_ROUTES:
+        raise _refuse("routing.routes", f"must be a list of 1 to {MAX_ROUTES} routes")
+    seen: set[str] = set()
+    for index, route in enumerate(routes):
+        _check_route(route, index, seen)
+    if "reasoning_effort" in routing:
+        if routing["reasoning_effort"] != "auto":
+            raise _refuse("routing.reasoning_effort", "must be 'auto' when present")
+        if reasoning_effort is not None:
+            raise _refuse(
+                "reasoning_effort", "cannot be set beside routing.reasoning_effort 'auto'"
+            )
+    # compact and unescaped is the smallest form: only a surely too large request is refused
+    size = len(json.dumps(routing, separators=(",", ":"), ensure_ascii=False).encode("utf-8"))
+    if size > MAX_ROUTING_BYTES:
+        raise _refuse("routing", f"must serialize to at most {MAX_ROUTING_BYTES} bytes")
+
+
+def build_request(
+    *,
+    model: str,
+    messages: list[dict[str, Any]],
+    max_tokens: int | None = None,
+    reasoning_effort: str | None = None,
+    routing: Mapping[str, Any] | None = None,
+    prompt_cache_key: str | None = None,
+) -> dict[str, Any]:
+    """The JSON body of one chat completion, validated locally (nothing is sent for a bad one).
+
+    Only these six fields exist (no ``stream``, no ``service_tier``). Whether ``model`` or a route
+    model exists, or is callable at the account's tier, is never checked here: the API decides, and
+    its 400 or 402 is the answer. The body holds copies, never the caller's objects.
+    """
+    if not _is_text(model):
+        raise _refuse("model", "must be non-empty text")
+    _check_messages(messages)
+    if max_tokens is not None and (
+        isinstance(max_tokens, bool) or not isinstance(max_tokens, int) or max_tokens < 1
+    ):
+        raise _refuse("max_tokens", "must be a positive integer")
+    for field, value in (
+        ("reasoning_effort", reasoning_effort),
+        ("prompt_cache_key", prompt_cache_key),
+    ):
+        if value is not None and not _is_text(value):
+            raise _refuse(field, "must be non-empty text")
+    if routing is not None:
+        _check_routing(routing, model, reasoning_effort)
+    body: dict[str, Any] = {"model": model, "messages": copy.deepcopy(messages)}
+    for field, value in (
+        ("max_tokens", max_tokens),
+        ("reasoning_effort", reasoning_effort),
+        ("routing", copy.deepcopy(routing) if routing is not None else None),
+        ("prompt_cache_key", prompt_cache_key),
+    ):
+        if value is not None:
+            body[field] = value
+    return body

@@ -27,7 +27,7 @@
 
 ## 4. Request, digest, tiers and costed helper
 
-- [ ] 4.1 RED then GREEN: `build_request` in `orchestrator.py` with every local rule of "Local request validation" (one test per rule, plus "availability is not checked locally" and the valid-routing equality with the recorded request body); verify nothing is sent for a bad request (the MockTransport sees zero requests)
+- [x] 4.1 RED then GREEN: `build_request` in `orchestrator.py` with every local rule of "Local request validation" (one test per rule, plus "availability is not checked locally" and the valid-routing equality with the recorded request body); verify nothing is sent for a bad request (the MockTransport sees zero requests)
 - [ ] 4.2 RED then GREEN: `digest(body, headers)`, total, per "Response digest" (recorded auto and direct fixtures, length with null content, unreadable body, header absent is null); verify with `uv run pytest tests/test_orchestrator_digest.py`
 - [ ] 4.3 RED then GREEN: `tier_report(listing)` (pure) per "Tier-aware listing report" (tier 1 exact from the recorded listing, new model, tier 2 open-ended, auto absent, retired or lagging model, non-token `pricing.unit` entries ignored); verify it makes no network call (socket guard) and states the ZDR caveat in its output
 - [ ] 4.4 RED then GREEN: `run_complete(app, *, tool, project, body)` through `costed_call` (sixth caller; no new `record_usage(` line), event fields per "Costed call helper", the unreadable-usage and billed-no-choices cases; verify with `rg "record_usage\(" src/` showing only the existing `costed.py` and `agent.py` sites and every scenario of "Costed call helper" and "Unreadable responses are still recorded"; update the docstring of `costed.py` and the caller list in `CLAUDE.md`
