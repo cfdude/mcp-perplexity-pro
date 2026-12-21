@@ -11,7 +11,7 @@ import logging
 import random
 import re
 import time
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Mapping
 from datetime import UTC, datetime
 from email.utils import parsedate_to_datetime
 from typing import Any, TypeVar
@@ -199,6 +199,8 @@ class PerplexityClient:
         *,
         timeout: httpx2.Timeout | None = None,
         attempts: int | None = None,
+        on_response: Callable[[httpx2.Response], None] | None = None,
+        status_categories: Mapping[int, str] | None = None,
     ) -> Any:
         """Send a request, applying the retry rules, and return the parsed 2xx JSON body.
 
@@ -207,7 +209,10 @@ class PerplexityClient:
         connection failure. Every other failure is raised as ``PerplexityError`` at once.
         ``timeout`` replaces the general timeout for this call only; ``attempts`` replaces
         ``max_attempts`` for it (the routing classifier makes one attempt, so a 429 is reported
-        at once instead of being slept on until its deadline).
+        at once instead of being slept on until its deadline). ``on_response`` receives the 2xx
+        response (its headers) just before its body is returned, once per call;
+        ``status_categories`` maps a status to a category for this call only (the Orchestrator
+        API's 402). Both default to off, and neither changes which responses are retried.
         """
         is_read = method.upper() == "GET"
         attempts = attempts if attempts is not None else self._settings.max_attempts
@@ -238,15 +243,21 @@ class PerplexityClient:
                 self._log_call(method, path, attempt, started, response)
                 if response.status_code < 300:
                     try:
-                        return response.json()
+                        body = response.json()
                     except ValueError:
                         raise PerplexityError(
                             "unexpected_response",
                             f"{path} returned a body that is not JSON.",
                             status=response.status_code,
                         ) from None
+                    if on_response is not None:
+                        on_response(response)
+                    return body
                 error = error_from_response(
-                    response.status_code, response.text, secrets=self._secrets()
+                    response.status_code,
+                    response.text,
+                    secrets=self._secrets(),
+                    categories=status_categories,
                 )
                 if response.status_code == 429:
                     asked = self._retry_after(response.headers.get("retry-after"))
