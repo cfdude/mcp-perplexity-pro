@@ -18,6 +18,8 @@ from dataclasses import asdict, dataclass
 from typing import Any
 
 from mcp_perplexity_pro.errors import PerplexityError
+from mcp_perplexity_pro.pricing import ORCHESTRATOR_PRICES_AS_OF, orchestrator_cost_nano
+from mcp_perplexity_pro.usage import Usage, computed_usage, usage_from_orchestrator_response
 
 logger = logging.getLogger(__name__)
 
@@ -240,3 +242,39 @@ def digest(body: object, headers: object = None) -> Digest:
         except Exception:  # total by contract
             logger.warning("orchestrator digest: part of a response could not be read")
     return Digest(**facts)
+
+
+# --- the usage of one call --------------------------------------------------------------------
+
+
+def orchestrator_usage(raw: object, served_model: object) -> Usage:
+    """The usage of one completion: the parsed token counts, priced at the model that SERVED the
+    call (the response ``model``, never the requested ``perplexity/auto``). The cost is source
+    ``computed`` and stamped ``ORCHESTRATOR_PRICES_AS_OF``; whenever it cannot be priced (unknown
+    model, unreadable or missing counts, an unpriceable long-context cache write) it is the parsed
+    usage itself, source ``none`` with cost 0 and every readable count kept. Never raises."""
+    try:
+        parsed = usage_from_orchestrator_response(raw)
+        nano = orchestrator_cost_nano(
+            served_model,
+            parsed.input_tokens,
+            parsed.output_tokens,
+            parsed.cache_read_tokens,
+            parsed.cache_creation_tokens,
+        )
+        if nano is None:
+            return parsed
+        return computed_usage(
+            nano,
+            price_table=ORCHESTRATOR_PRICES_AS_OF,
+            input_tokens=parsed.input_tokens,
+            output_tokens=parsed.output_tokens,
+            total_tokens=parsed.total_tokens,
+            cache_read_tokens=parsed.cache_read_tokens,
+            cache_creation_tokens=parsed.cache_creation_tokens,
+            reasoning_tokens=parsed.reasoning_tokens,
+            raw=parsed.raw,
+        )
+    except Exception:  # total by contract
+        logger.warning("orchestrator usage: cost could not be computed", exc_info=True)
+        return Usage()
