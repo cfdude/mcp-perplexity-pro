@@ -9,7 +9,7 @@ The server SHALL hold a dated table of the Orchestrator models: minimum usage ti
 
 #### Scenario: Table equals the recorded listing
 - **WHEN** the table is compared with the recorded `GET /orchestrator/v1/models` response captured the same day
-- **THEN** every listed model whose `pricing.unit` is `usd_per_1m_tokens` is in the table and its base rates and its cache-write rate (or the absence of one) equal the response's `pricing` converted to nano-USD per token
+- **THEN** every listed model whose id is in the page's text-model tables is in the table, and its base rates and its cache-write rate (or the absence of one) equal the response's `pricing` converted to nano-USD per token
 
 #### Scenario: Cache write comes from the listing only
 - **WHEN** a model is absent from the recorded listing (a model above the account's tier)
@@ -23,8 +23,8 @@ The table SHALL cover the models in the text-model tables of the documentation p
 - **THEN** it is not there
 
 #### Scenario: Image and video excluded
-- **WHEN** the recorded page has Image Models and Video Models tables
-- **THEN** none of their model ids is in the table
+- **WHEN** the recorded page has Image Models and Video Models tables, and the recorded listing also holds those ids (with a `usd_per_1m_tokens` unit and possibly zero rates)
+- **THEN** none of their ids is in the table, and the report names them as non-text models, never as callable text models and never as unknown
 
 ### Requirement: Cost from tokens
 The server SHALL compute one call's cost as exact integer nano-USD from the served model's row: fresh input (`prompt_tokens` minus cache reads minus cache writes) at the input rate, cache reads and writes at their rates, and all `completion_tokens` (reasoning included) at the output rate.
@@ -105,7 +105,7 @@ The table SHALL record each model's minimum usage tier (`usage_tier`, to keep it
 A pure, network-free report over a listing (from the client's listing operation, `orchestrator-client`) and the table SHALL state the callable ids, the documented ids not callable, and the listed ids the table lacks, and SHALL include the implied tier range.
 
 #### Scenario: New model
-- **WHEN** the listing holds a model id the table lacks
+- **WHEN** the listing holds a text-model id that the page and the table both lack
 - **THEN** it is reported as unknown to the table, and a call to it records an unknown cost
 
 #### Scenario: Zero data retention is not implied
@@ -121,7 +121,7 @@ The lower bound SHALL be the highest minimum tier among listed known models. The
 
 #### Scenario: Recorded listing, tier 1 account
 - **WHEN** the report is built from the recorded listing
-- **THEN** the callable set is the listed ids, the documented models above the account's tier are reported as not callable, no listed model is unknown, and the tier is exactly 1
+- **THEN** the callable set is the listed ids that are in the table, the documented models above the account's tier are reported as not callable, every listed id is either in the table, a named non-text model or reported unknown (an id on neither list of the page, such as `openai/gpt-5` in the 2026-12-20 capture), and the tier is exactly 1
 
 #### Scenario: Higher tier account
 - **WHEN** the listing also holds the documented tier 2 models
