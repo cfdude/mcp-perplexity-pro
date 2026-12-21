@@ -48,8 +48,17 @@ def _refuse(field: str, rule: str) -> PerplexityError:
     return PerplexityError("invalid_request", f"{field}: {rule}")
 
 
+def _encodable(value: str) -> bool:
+    """False for a ``str`` UTF-8 cannot encode (a lone surrogate such as ``"\\ud800"``)."""
+    try:
+        value.encode("utf-8")
+    except UnicodeEncodeError:
+        return False
+    return True
+
+
 def _is_text(value: object) -> bool:
-    return isinstance(value, str) and value != "" and value.strip() != ""
+    return isinstance(value, str) and value != "" and value.strip() != "" and _encodable(value)
 
 
 def _check_messages(messages: object) -> None:
@@ -84,6 +93,8 @@ def _check_route(route: object, index: int, seen: set[str]) -> None:
     description = route.get("description")
     if not isinstance(description, str) or description == "":
         raise _refuse(f"{where}.description", "must be non-empty text")
+    if not _encodable(description):
+        raise _refuse(f"{where}.description", "must be valid UTF-8 text")
     if len(description.encode("utf-8")) > MAX_DESCRIPTION_BYTES:
         raise _refuse(
             f"{where}.description", f"must be at most {MAX_DESCRIPTION_BYTES} UTF-8 bytes"
@@ -119,7 +130,10 @@ def _check_routing(routing: object, model: object, reasoning_effort: object) -> 
                 "reasoning_effort", "cannot be set beside routing.reasoning_effort 'auto'"
             )
     # compact and unescaped is the smallest form: only a surely too large request is refused
-    size = len(json.dumps(routing, separators=(",", ":"), ensure_ascii=False).encode("utf-8"))
+    try:
+        size = len(json.dumps(routing, separators=(",", ":"), ensure_ascii=False).encode("utf-8"))
+    except (UnicodeEncodeError, TypeError, ValueError):
+        raise _refuse("routing", "must be valid UTF-8 text throughout") from None
     if size > MAX_ROUTING_BYTES:
         raise _refuse("routing", f"must serialize to at most {MAX_ROUTING_BYTES} bytes")
 

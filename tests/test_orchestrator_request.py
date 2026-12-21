@@ -346,3 +346,37 @@ def test_error_messages_name_the_field_and_never_echo_values():
         messages=[{"role": "user", "content": secret}],
     )
     assert secret not in str(error)
+
+
+# A lone surrogate is a ``str`` that cannot be encoded as UTF-8: it must be refused as an
+# invalid_request naming the field, never escape as a UnicodeEncodeError.
+@pytest.mark.parametrize(
+    ("changes", "field"),
+    [
+        (lambda r: r["routes"][0].update(description="\ud800"), "routing.routes[0].description"),
+        (lambda r: r["routes"][0].update(model="a/\udfffb"), "routing.routes[0].model"),
+        (lambda r: r.update(default_model="x\ud800"), "routing.default_model"),
+    ],
+    ids=["description", "route-model", "default-model"],
+)
+def test_a_lone_surrogate_is_refused_as_invalid_request_naming_the_field(changes, field):
+    value = routing()
+    changes(value)
+    with pytest.raises(PerplexityError) as raised:
+        build(routing=value)
+    assert raised.value.category == "invalid_request"
+    assert field in str(raised.value)
+    assert "\ud800" not in str(raised.value)
+
+
+@pytest.mark.parametrize("field", ["model", "prompt_cache_key"])
+def test_a_lone_surrogate_in_a_top_level_text_field_is_refused(field):
+    with pytest.raises(PerplexityError) as raised:
+        build(routing=_DROP, **{field: "a\ud800"})
+    assert (raised.value.category, field in str(raised.value)) == ("invalid_request", True)
+
+
+def test_valid_multibyte_text_keeps_the_byte_limits():
+    build(routing=routing(routes=[{**ROUTE, "description": "é" * 500}]))  # 1000 bytes
+    with pytest.raises(PerplexityError):
+        build(routing=routing(routes=[{**ROUTE, "description": "é" * 501}]))

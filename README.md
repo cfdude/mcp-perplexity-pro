@@ -1639,7 +1639,7 @@ The documentation gives no cache-write rate above the threshold, so the event ke
 and records source `none` rather than guess. Long-context thresholds are as the page words them:
 OpenAI `>272k`, `anthropic/claude-haiku-5-5` `>100k`, xAI `>=200k`.
 
-Live acceptance (2026-12-20, real spend about $0.045; `openspec/changes/orchestrator-api/acceptance/live-5-1.md`):
+Live acceptance (2026-12-20, real spend about $0.045; `openspec/changes/archive/2026-12-20-orchestrator-api/acceptance/live-5-1.md`):
 a direct `openai/gpt-6-luna` call (13 in, 5 out) recorded 3800 nano-USD ($0.0000038); a `perplexity/auto`
 call with custom routing served by the same model recorded 3700 nano-USD; a first call with a
 7038-token prompt wrote 7035 tokens to the cache and recorded 882,175 nano-USD (3 x 100 + 7035 x 125 +
