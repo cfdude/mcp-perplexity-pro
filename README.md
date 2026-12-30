@@ -1884,7 +1884,7 @@ client can read the category three ways:
 
 | Category | Meaning |
 |---|---|
-| `invalid_request` | A missing or mistyped argument, an invalid project name, an attachment that fails a local check (see "Attachments") or HTTP 400/422 from the API |
+| `invalid_request` | A missing, unknown or mistyped argument (explained in plain sentences built from the tool's input schema, with a "did you mean" for a near miss, and never quoting the value you sent), an invalid project name, an attachment that fails a local check (see "Attachments") or HTTP 400/422 from the API |
 | `authentication` | The API rejected the key (HTTP 401) |
 | `forbidden` | The key is not allowed to do this (HTTP 403) |
 | `not_found` | Unknown tool, a project that does not exist, a local attachment file that does not exist (inside the allowed roots, or with no roots set), or HTTP 404 from the API |

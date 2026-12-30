@@ -445,23 +445,3 @@ def build_parts(items: Sequence[Attachment]) -> Built:
 
 def _b64(data: bytes | None) -> str:
     return base64.b64encode(data or b"").decode()
-
-
-# --- validation error text -----------------------------------------------------------------
-
-_INPUT_VALUE = re.compile(r"input_value=.*(?=, input_type=)")
-
-
-def drop_attachment_input_values(text: str) -> str:
-    """Remove ``input_value=...`` from the lines of a pydantic validation text that belong to an
-    ``attachments`` error, so a rejected value (a path, a URL, inline bytes) is never quoted.
-    The remaining text still goes through ``redact_text``."""
-    out: list[str] = []
-    current = ""
-    for line in text.split("\n"):
-        if line and not line[0].isspace():
-            current = line
-        if current.startswith("attachments"):
-            line = _INPUT_VALUE.sub("input_value=[dropped]", line)
-        out.append(line)
-    return "\n".join(out)
