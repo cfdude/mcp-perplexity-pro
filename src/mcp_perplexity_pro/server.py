@@ -12,6 +12,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import time
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from importlib.metadata import version as package_version
 from typing import TYPE_CHECKING, Any
@@ -24,6 +25,7 @@ from fastmcp.tools import ToolResult
 from sqlalchemy.exc import SQLAlchemyError
 from starlette.responses import JSONResponse
 
+from mcp_perplexity_pro import arg_errors
 from mcp_perplexity_pro.agent import JobLocks
 from mcp_perplexity_pro.catalog import Catalog
 from mcp_perplexity_pro.client import PerplexityClient
@@ -31,7 +33,6 @@ from mcp_perplexity_pro.embeddings import ProjectLocks
 from mcp_perplexity_pro.errors import ALL_CATEGORIES, PerplexityError
 from mcp_perplexity_pro.help_text import TOOLS
 from mcp_perplexity_pro.matrix_refresh import MatrixState, start_task, stop_task
-from mcp_perplexity_pro.media import drop_attachment_input_values
 from mcp_perplexity_pro.media_read import AttachState
 from mcp_perplexity_pro.redaction import redact_text
 from mcp_perplexity_pro.routing import instructions_text
@@ -195,16 +196,51 @@ class ErrorContractMiddleware(Middleware):
             message = redact_text(str(exc), self._secrets)
             return error_result(exc.category, with_help_hint(exc.category, message, context))
         except Exception as exc:
-            return self._classify(context, exc)
+            schema = await self._input_schema(context) if isinstance(exc, ValidationError) else None
+            return self._classify(context, exc, schema)
 
-    def _classify(self, context: Any, exc: Exception) -> ToolResult:
+    @staticmethod
+    async def _input_schema(context: Any) -> Mapping[str, Any] | None:
+        """The called tool's input schema, or ``None`` when it cannot be read."""
+        try:
+            tool = await context.fastmcp_context.fastmcp.get_tool(context.message.name)
+            return tool.parameters
+        except Exception as exc:  # the plain fallback still answers; say why detail is lost
+            logger.warning("validation error: tool schema unavailable (%s)", type(exc).__name__)
+            return None
+
+    def _validation_message(
+        self, context: Any, exc: Exception, schema: Mapping[str, Any] | None
+    ) -> str:
+        """Plain sentences for an argument-validation failure: built from the pydantic error
+        locations and types and the tool's schema, never from an input value."""
+        message = getattr(context, "message", None)
+        tool = str(getattr(message, "name", "the tool"))
+        arguments = getattr(message, "arguments", None)
+        given = tuple(arguments) if isinstance(arguments, Mapping) else ()
+        cause = exc.__cause__
+        errors: Sequence[Mapping[str, Any]] = ()
+        if schema is not None and hasattr(cause, "errors"):
+            try:
+                errors = cause.errors(include_url=False, include_context=True, include_input=False)
+            except Exception as err:  # the plain fallback still answers; say why detail is lost
+                logger.warning("validation error: details unreadable (%s)", type(err).__name__)
+                errors = ()
+        text = (
+            arg_errors.explain(tool, schema or {}, errors, given, self._secrets) if errors else None
+        )
+        return text or arg_errors.fallback(str(exc), self._secrets)
+
+    def _classify(
+        self, context: Any, exc: Exception, schema: Mapping[str, Any] | None = None
+    ) -> ToolResult:
         root = exc.__cause__ or exc
         if is_busy_error(exc) or is_busy_error(root):
             busy = storage_busy_error()
             return error_result(busy.category, str(busy))
         if isinstance(exc, ValidationError):  # FastMCP's: arguments failed schema validation
-            # an `attachments` error never quotes the rejected value (a path, a URL, bytes)
-            message = redact_text(drop_attachment_input_values(str(exc)), self._secrets)
+            # no input value is ever quoted (a path, a URL, bytes, a key)
+            message = redact_text(self._validation_message(context, exc, schema), self._secrets)
             return error_result(
                 "invalid_request", with_help_hint("invalid_request", message, context)
             )

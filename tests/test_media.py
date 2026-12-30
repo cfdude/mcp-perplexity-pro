@@ -429,30 +429,7 @@ def test_inline_names_and_the_stored_trailer_has_no_bytes():
     assert built.notes[0].startswith("inline.png (image/png, ")
 
 
-# --- the grammar of no attachments, and the validation error text ---------------------------
-
-
-def test_drop_attachment_values_from_a_validation_text():
-    text = (
-        "1 validation error for call[perplexity_ask]\n"
-        "attachments.0\n"
-        "  Input should be a valid string [type=string_type, input_value=12345, input_type=int]\n"
-        "    For further information visit https://errors.pydantic.dev/2.x/v/string_type\n"
-        "query\n"
-        "  Field required [type=missing, input_value={'a': 1}, input_type=dict]\n"
-    )
-    out = media.drop_attachment_input_values(text)
-    assert "12345" not in out and "attachments.0" in out
-    assert "input_value={'a': 1}" in out  # other fields keep theirs
-
-
-def test_drop_handles_a_value_that_contains_the_marker():
-    text = (
-        "attachments\n  Input should be a valid list "
-        "[type=list_type, input_value='x, input_type=y', input_type=str]\n"
-    )
-    out = media.drop_attachment_input_values(text)
-    assert "x, input_type=y" not in out
+# --- parsing cost ----------------------------------------------------------------------------
 
 
 def test_parsing_is_linear_on_a_hostile_data_uri():
