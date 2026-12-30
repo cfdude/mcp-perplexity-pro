@@ -13,7 +13,7 @@ HELP_ASK = 'Call perplexity_help with action "tool" and name "perplexity_ask"'
 
 
 @pytest.fixture
-async def call(make_settings):
+def call(make_settings):
     settings = make_settings()
     migrate(settings)
     server = build_server(settings, httpx2.AsyncClient(), create_engine_for(settings))
@@ -155,3 +155,29 @@ async def test_an_uninterpretable_error_falls_back_to_a_plain_sentence_naming_th
     assert "secret.png" not in shown
     assert_plain(shown)
     assert result.structured_content["category"] == "invalid_request"
+
+
+async def test_a_float_for_a_whole_number_is_explained(call):
+    text, _ = await call("perplexity_search", {"query": "q", "max_results": 1.5})
+    assert "Argument `max_results` must be a whole number." in text
+    assert "1.5" not in text
+
+
+async def test_a_key_in_an_argument_name_is_removed_before_the_name_is_cut(call):
+    key = "pplx-" + "Zy9_" * 8
+    name = "a" * 30 + key  # a cut at 40 characters first would leave `pplx-` and 5 key characters
+    text, _ = await call("perplexity_ask", {"query": "q", name: 1})
+    assert "pplx-" not in text and "Zy9_" not in text
+
+
+async def test_a_failed_schema_lookup_is_logged_without_its_text(caplog):
+    from mcp_perplexity_pro.server import ErrorContractMiddleware
+
+    class Broken:
+        @property
+        def fastmcp_context(self):
+            raise RuntimeError("SECRET-DETAIL")
+
+    with caplog.at_level("WARNING"):
+        assert await ErrorContractMiddleware._input_schema(Broken()) is None
+    assert "RuntimeError" in caplog.text and "SECRET-DETAIL" not in caplog.text

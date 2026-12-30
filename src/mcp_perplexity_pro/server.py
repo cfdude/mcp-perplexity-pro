@@ -205,7 +205,8 @@ class ErrorContractMiddleware(Middleware):
         try:
             tool = await context.fastmcp_context.fastmcp.get_tool(context.message.name)
             return tool.parameters
-        except Exception:
+        except Exception as exc:  # the plain fallback still answers; say why detail is lost
+            logger.warning("validation error: tool schema unavailable (%s)", type(exc).__name__)
             return None
 
     def _validation_message(
@@ -222,10 +223,13 @@ class ErrorContractMiddleware(Middleware):
         if schema is not None and hasattr(cause, "errors"):
             try:
                 errors = cause.errors(include_url=False, include_context=True, include_input=False)
-            except Exception:
+            except Exception as err:  # the plain fallback still answers; say why detail is lost
+                logger.warning("validation error: details unreadable (%s)", type(err).__name__)
                 errors = ()
-        text = arg_errors.explain(tool, schema or {}, errors, given) if errors else None
-        return text or arg_errors.fallback(str(exc))
+        text = (
+            arg_errors.explain(tool, schema or {}, errors, given, self._secrets) if errors else None
+        )
+        return text or arg_errors.fallback(str(exc), self._secrets)
 
     def _classify(
         self, context: Any, exc: Exception, schema: Mapping[str, Any] | None = None

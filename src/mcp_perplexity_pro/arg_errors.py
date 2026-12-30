@@ -11,7 +11,10 @@ import re
 from collections.abc import Mapping, Sequence
 from typing import Any
 
+from mcp_perplexity_pro.redaction import redact_text
+
 MAX_SENTENCES = 8
+MAX_SCAN = 2000  # characters of a name read before redaction
 MAX_NAME = 40  # an argument name comes from the caller: cut and cleaned before it is shown
 MAX_DESCRIPTION = 160
 # The ONE argument that carries a call's text, in the order a tool is likely to name it.
@@ -33,9 +36,11 @@ _BARE_TYPES = {
 }
 
 
-def clean(name: object) -> str:
-    """An argument name made safe to show: unusual characters become ``?``, long ones are cut."""
-    text = _UNSAFE.sub("?", str(name))
+def clean(name: object, secrets: tuple[str, ...] = ()) -> str:
+    """An argument name made safe to show: secrets and key-shaped tokens removed FIRST (a cut
+    first could leave a recognisable key prefix), unusual characters become ``?``, long ones are
+    cut."""
+    text = _UNSAFE.sub("?", redact_text(str(name)[:MAX_SCAN], secrets))
     return text[:MAX_NAME] + ("..." if len(text) > MAX_NAME else "")
 
 
@@ -108,8 +113,14 @@ def _suggestion(name: str, schema: Mapping[str, Any], given: frozenset[str]) -> 
     return close[0] if close else None
 
 
-def _unknown(tool: str, name: str, schema: Mapping[str, Any], given: frozenset[str]) -> str:
-    shown = clean(name)
+def _unknown(
+    tool: str,
+    name: str,
+    schema: Mapping[str, Any],
+    given: frozenset[str],
+    secrets: tuple[str, ...] = (),
+) -> str:
+    shown = clean(name, secrets)
     out = f"Unknown argument `{shown}`: {tool} does not take it."
     suggestion = _suggestion(name, schema, given)
     if suggestion:
@@ -136,6 +147,7 @@ _LIMITS = {
 _TYPE_ERRORS = (
     "_type",
     "_parsing",
+    "_from_float",
     "model_type",
     "dict_type",
     "is_instance_of",
@@ -166,6 +178,7 @@ def explain(
     schema: Mapping[str, Any],
     errors: Sequence[Mapping[str, Any]],
     given: Sequence[str] = (),
+    secrets: tuple[str, ...] = (),
 ) -> str | None:
     """One sentence per problem, or ``None`` when no error could be interpreted.
 
@@ -193,29 +206,34 @@ def explain(
         if kind == "missing_argument" or kind == "missing":
             desc = _description(prop)
             sentences.append(
-                f"Missing required argument `{clean(top)}`" + (f" ({desc})." if desc else ".")
+                f"Missing required argument `{clean(top, secrets)}`"
+                + (f" ({desc})." if desc else ".")
             )
         elif kind == "unexpected_keyword_argument":
-            sentences.append(_unknown(tool, str(loc[-1]), schema, given_set))
+            sentences.append(_unknown(tool, str(loc[-1]), schema, given_set, secrets))
         elif is_type and prop is not None:
-            sentences.append(f"Argument `{clean(top)}` must be {_type_phrase(prop, defs)}.")
+            sentences.append(
+                f"Argument `{clean(top, secrets)}` must be {_type_phrase(prop, defs)}."
+            )
         elif kind in _LIMITS:
-            path = ".".join(clean(p) for p in loc)
+            path = ".".join(clean(p, secrets) for p in loc)
             sentences.append(f"Argument `{path}` {_LIMITS[kind]}{_limit_text(error)}.")
         elif kind in ("literal_error", "enum") and prop is not None:
-            sentences.append(f"Argument `{clean(top)}` must be {_type_phrase(prop, defs)}.")
+            sentences.append(
+                f"Argument `{clean(top, secrets)}` must be {_type_phrase(prop, defs)}."
+            )
         else:
-            sentences.append(f"Argument `{'.'.join(clean(p) for p in loc)}` is not valid.")
+            sentences.append(f"Argument `{'.'.join(clean(p, secrets) for p in loc)}` is not valid.")
         if len(sentences) >= MAX_SENTENCES:
             break
     return " ".join(sentences) if sentences else None
 
 
-def fallback(text: str) -> str:
+def fallback(text: str, secrets: tuple[str, ...] = ()) -> str:
     """A plain sentence naming the argument paths of a validation text that carries no
     structured errors. Only the location lines are read; the rest (which quotes values) is not."""
     paths = [line.strip() for line in text.split("\n") if line and not line[0].isspace()]
-    paths = [clean(p) for p in paths if _LOC_LINE.match(p) and " " not in p]
+    paths = [clean(p, secrets) for p in paths if _LOC_LINE.match(p) and " " not in p]
     if not paths:
         return "The arguments are not valid."
     shown = ", ".join(f"`{p}`" for p in dict.fromkeys(paths[:MAX_SENTENCES]))
